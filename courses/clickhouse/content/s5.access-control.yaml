@@ -1,0 +1,42 @@
+# DRAFT scenario: grounded in the docs pages named in each source_url, not yet reviewed.
+concept: s5.access-control
+questions:
+  - id: q1
+    type: mcq
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/features/security/access-rights
+    prompt: An admin created users in users.xml and now wants to manage the same users with SQL. What is the rule?
+    options:
+      - The same access entity cannot be managed by both methods at once
+      - Both methods always merge automatically
+      - SQL-driven control is never available in self-managed ClickHouse
+      - Only the default user can be managed with SQL
+    answer: 0
+    explanation: You can use both methods side by side for different entities, but not for the same entity.
+  - id: q2
+    type: application
+    difficulty: 4
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/features/security/access-rights
+    prompt: >-
+      A new customer gets a ClickHouse server with only the default user. Describe how you would put proper access
+      control in place for a team of analysts and an administrator.
+    key_points:
+      - Enable SQL-driven access control for the default user, log in, and create the needed users
+      - Create an administrator with GRANT ALL ON *.* ... WITH GRANT OPTION
+      - Create roles with the right privileges and grant them to the analysts
+      - Then restrict the default user and disable SQL-driven management for it
+  - id: q3
+    type: application
+    difficulty: 5
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/features/security/access-rights
+    prompt: >-
+      A partner needs read access to only their own rows and a cap on how much they can query. What combination of
+      access entities do you use, and what is the caveat?
+    key_points:
+      - A role or user with SELECT privilege on the table
+      - A row policy that filters the table to the partner's rows
+      - A settings profile or user settings for limits such as memory, and a quota for limits over time
+      - Row policies only make sense for read-only access; a user who can modify tables or copy partitions can bypass them

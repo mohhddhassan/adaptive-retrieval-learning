@@ -1,0 +1,42 @@
+# DRAFT scenario: grounded in the docs pages named in each source_url, not yet reviewed.
+concept: s5.backup-plan
+questions:
+  - id: q1
+    type: mcq
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/features/backup-restore/local-disk
+    prompt: A customer deleted a base backup to save space but kept the incrementals. What is the consequence?
+    options:
+      - The incrementals cannot be restored, because they depend on the base backup
+      - Nothing, incrementals are self-contained
+      - Only the newest incremental is affected
+      - ClickHouse regenerates the base from Keeper
+    answer: 0
+    explanation: An incremental backup stores only changes, so the base must be kept available.
+  - id: q2
+    type: application
+    difficulty: 4
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/features/backup-restore/s3-endpoint
+    prompt: >-
+      Design a backup and restore-test routine for a customer with large tables who wants low storage cost and
+      confidence that restores work.
+    key_points:
+      - Periodic base backups plus incremental backups with base_backup, written to an S3 endpoint or an allowed disk
+      - Keep each base backup for as long as incrementals depend on it
+      - Restore only needs the incremental backup named, because the base is included
+      - Regularly restore into a new table name and compare it with the source to prove the backup works
+  - id: q3
+    type: application
+    difficulty: 5
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/features/backup-restore/local-disk
+    prompt: >-
+      The customer wants to back up to an S3 bucket that is also configured as a disk for their MergeTree tables.
+      What do you warn them about, and what is the correct setup?
+    key_points:
+      - A disk used for BACKUP and RESTORE should not be used for MergeTree data itself
+      - Configure a separate disk for backups and list it as an allowed disk in the backups section
+      - BACKUP ... TO Disk('name', 'path') then works the same way as for a local disk
+      - Alternatively back up to an S3 endpoint with credentials

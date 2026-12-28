@@ -1,0 +1,86 @@
+# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
+concept: s2.cluster-setup.querying-distributed
+learn:
+  source_urls:
+    - https://clickhouse.com/docs/engines/table-engines/special/distributed
+    - https://clickhouse.com/docs/guides/clickhouse/performance-and-monitoring/diagnose-slow-queries
+  reviewed: false
+  summary: |
+    A table with the Distributed engine stores no data of its own. It allows distributed query processing across
+    several servers: you query it, and it fans the work out to the underlying local tables on the cluster's
+    shards. Its definition is Distributed(cluster, database, table[, sharding_key[, policy_name]]), where the
+    cluster name comes from the server configuration.
+
+    The sharding_key is needed for inserts into a Distributed table, and also for optimize_skip_unused_shards,
+    which lets ClickHouse skip shards that cannot hold the requested data. When querying distributed replicated
+    tables, settings such as max_replica_delay_for_distributed_queries and
+    fallback_to_stale_replicas_for_distributed_queries control how stale replicas are treated. In ClickHouse
+    Cloud the Distributed(...) syntax is not available; the remote and remoteSecure table functions are used
+    instead.
+
+    System tables such as system.query_log are local to each node. To look at the whole cluster, query them with
+    clusterAllReplicas('cluster_name', merge('system', '^query_log')), optionally with skip_unavailable_shards so
+    an unavailable replica does not fail the diagnostic query.
+questions:
+  - id: q1
+    type: mcq
+    difficulty: 1
+    reviewed: false
+    source_url: https://clickhouse.com/docs/engines/table-engines/special/distributed
+    prompt: Where does a table with the Distributed engine store its data?
+    options:
+      - Nowhere; it stores no data and queries the underlying tables on the shards
+      - On the initiator node only
+      - In Keeper
+      - On a dedicated coordinator disk
+    answer: 0
+    explanation: A Distributed table is a view over local tables on the cluster; it holds no data itself.
+  - id: q2
+    type: mcq
+    difficulty: 2
+    reviewed: false
+    source_url: https://clickhouse.com/docs/engines/table-engines/special/distributed
+    prompt: What does optimize_skip_unused_shards need in order to work?
+    options:
+      - A sharding_key, so ClickHouse can tell which shards can hold the data
+      - A replica with is_leader = 1
+      - A projection on every shard
+      - internal_replication set to false
+    answer: 0
+    explanation: Without a sharding key ClickHouse cannot decide which shards to skip.
+  - id: q3
+    type: mcq
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/guides/clickhouse/performance-and-monitoring/diagnose-slow-queries
+    prompt: A customer asks for the slowest queries across all nodes. Why is a plain SELECT on system.query_log not enough?
+    options:
+      - The query log is local to each node, so you need clusterAllReplicas to read it from all of them
+      - The query log only records failed queries
+      - The query log is stored in Keeper and must be exported first
+      - The query log is only available on the first shard
+    answer: 0
+    explanation: Query-log data stays local to each node; clusterAllReplicas with merge queries every replica.
+  - id: q4
+    type: free_text
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/engines/table-engines/special/distributed
+    prompt: Describe what a Distributed table is and what its engine parameters mean.
+    key_points:
+      - It stores no data of its own and enables distributed query processing across several servers
+      - cluster is the cluster name from the server configuration, and database and table identify the underlying local table
+      - sharding_key is optional but is needed for inserts and for optimize_skip_unused_shards
+      - policy_name is optional and names the policy used for temporary files for background sends
+  - id: q5
+    type: application
+    difficulty: 4
+    reviewed: false
+    source_url: https://clickhouse.com/docs/engines/table-engines/special/distributed
+    prompt: >-
+      A dashboard filters on a customer id, yet every query touches all shards of a Distributed table. What would
+      you look at to reduce the work, and what would you tell the customer?
+    key_points:
+      - Check whether the Distributed table has a sharding_key that matches how the data is split by customer
+      - With a sharding_key, optimize_skip_unused_shards lets ClickHouse skip shards that cannot contain that customer's data
+      - Without a sharding key ClickHouse cannot tell which shards to skip, so all shards are queried

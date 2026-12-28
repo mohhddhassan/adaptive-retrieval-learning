@@ -1,0 +1,86 @@
+# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
+concept: s4.integrations
+learn:
+  source_urls:
+    - https://clickhouse.com/docs/reference/engines/table-engines/integrations
+    - https://clickhouse.com/docs/getting-started/quick-start/oss
+  reviewed: false
+  summary: |
+    ClickHouse connects to external systems with integration table engines, configured with CREATE TABLE. From the
+    user's perspective the configured integration looks like a normal table, but queries to it are proxied to the
+    external system. This transparent querying is the main advantage over dictionaries or table functions, which need a
+    custom query method each time.
+
+    The family includes engines for PostgreSQL (SELECT and INSERT on a remote server), MySQL, MongoDB (read-only),
+    JDBC and ODBC, S3 and other object stores, read-only integrations with Delta Lake, Iceberg and Hudi, and message
+    systems such as Kafka and RabbitMQ. S3Queue is similar to the Kafka and RabbitMQ engines but for S3, allowing
+    streaming imports. MaterializedPostgreSQL creates a table from an initial dump of a PostgreSQL table and starts
+    replication.
+
+    For files you can use the s3 table function as the source of a SELECT, leaving the data in S3, or insert the
+    result into a MergeTree table when you are ready to bring the data into ClickHouse. When loading, insert large
+    batches.
+questions:
+  - id: q1
+    type: mcq
+    difficulty: 1
+    reviewed: false
+    source_url: https://clickhouse.com/docs/reference/engines/table-engines/integrations
+    prompt: What does the PostgreSQL table engine allow?
+    options:
+      - SELECT and INSERT queries on data stored on a remote PostgreSQL server
+      - Only one-time exports of data
+      - Running PostgreSQL stored procedures
+      - Replacing Keeper with PostgreSQL
+    answer: 0
+    explanation: The engine proxies SELECT and INSERT queries to the remote PostgreSQL server.
+  - id: q2
+    type: mcq
+    difficulty: 2
+    reviewed: false
+    source_url: https://clickhouse.com/docs/reference/engines/table-engines/integrations
+    prompt: How is the S3Queue engine described relative to the Kafka and RabbitMQ engines?
+    options:
+      - It is similar, but for Amazon S3, and allows streaming imports
+      - It is the same engine under another name
+      - It only exports data
+      - It stores backups
+    answer: 0
+    explanation: S3Queue provides S3 integration with streaming imports, like Kafka and RabbitMQ do for their systems.
+  - id: q3
+    type: mcq
+    difficulty: 2
+    reviewed: false
+    source_url: https://clickhouse.com/docs/reference/engines/table-engines/integrations
+    prompt: What is the main advantage of an integration table engine over a table function or dictionary?
+    options:
+      - It looks like a normal table, so queries are proxied to the external system without custom query methods
+      - It is always faster than local MergeTree tables
+      - It copies the data into ClickHouse automatically
+      - It needs no configuration at all
+    answer: 0
+    explanation: Once created, it is queried like any other table, while the work happens in the external system.
+  - id: q4
+    type: free_text
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/getting-started/quick-start/oss
+    prompt: Describe two ways to analyse files sitting in S3 with ClickHouse, and when to move the data into MergeTree.
+    key_points:
+      - Use the s3 table function (or the S3 table engine) as the source of a SELECT and leave the data in S3
+      - Insert the result into a MergeTree table when you are ready to keep the data in ClickHouse
+      - S3Queue can be used for streaming imports
+      - Insert in large batches because each insert into MergeTree creates a part
+  - id: q5
+    type: application
+    difficulty: 4
+    reviewed: false
+    source_url: https://clickhouse.com/docs/reference/engines/table-engines/integrations
+    prompt: >-
+      A customer keeps reference data in PostgreSQL and event data in ClickHouse and wants to join them in queries
+      without building a pipeline first. What can you suggest, and what would you recommend for the long term?
+    key_points:
+      - Create a table with the PostgreSQL table engine so queries on it are proxied to the remote server and it can be used like a normal table
+      - The PostgreSQL engine supports SELECT and INSERT on the remote data
+      - For the long term consider loading the data into a MergeTree table, for example with MaterializedPostgreSQL which starts from an initial dump and replicates
+      - Remember that each query on the proxied table is served by the external system

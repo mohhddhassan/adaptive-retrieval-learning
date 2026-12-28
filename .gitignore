@@ -1,0 +1,29 @@
+# Local settings and notes
+.env
+.env.*
+!.env.example
+context.md
+
+# Learning history and SQLite files
+data/
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+
+# Dependencies, builds and test output
+node_modules/
+dist/
+coverage/
+.vite/
+*.tsbuildinfo
+*.log
+
+# Editor and OS files
+.DS_Store
+._*
+Thumbs.db
+.idea/
+.vscode/

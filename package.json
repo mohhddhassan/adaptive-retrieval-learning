@@ -1,0 +1,17 @@
+{
+  "name": "adaptive-retrieval-learning",
+  "description": "A local study app with adaptive assessment, spaced review and YAML courses.",
+  "private": true,
+  "scripts": {
+    "install:all": "cd server && bun install && cd ../web && bun install",
+    "dev:server": "cd server && bun run dev",
+    "dev:web": "cd web && bun run dev",
+    "build": "cd web && bun run build",
+    "start": "cd server && bun run start",
+    "test": "cd server && bun test",
+    "typecheck": "cd server && bun run typecheck && cd ../web && bun run typecheck",
+    "test:web": "cd web && bun run test",
+    "test:all": "cd server && bun test && cd ../web && bun run test",
+    "review": "cd server && bun scripts/review.ts"
+  }
+}

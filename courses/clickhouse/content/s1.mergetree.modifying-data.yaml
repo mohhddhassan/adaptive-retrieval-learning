@@ -1,0 +1,81 @@
+# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
+concept: s1.mergetree.modifying-data
+learn:
+  source_urls:
+    - https://clickhouse.com/docs/guides/developer/mutations
+    - https://clickhouse.com/docs/get-started/quickstarts/mutations
+  reviewed: false
+  summary: |
+    ClickHouse is geared toward high-volume analytics, but existing data can be changed or deleted. These
+    operations are called mutations and are run with ALTER TABLE:
+    ALTER TABLE t UPDATE col = expr WHERE cond, and ALTER TABLE t DELETE WHERE cond. Columns that are part of the
+    primary or sorting key cannot be updated. To remove all data from a table, TRUNCATE TABLE is more efficient.
+
+    Mutations are for occasional changes. If you need frequent updates, the docs suggest deduplication (which
+    updates or deletes rows without creating a mutation), lightweight updates, or lightweight deletes.
+
+    A lightweight delete is written DELETE FROM t WHERE cond and is available for the MergeTree family. Deleted rows
+    are marked as deleted immediately and filtered out of every later query, so you do not have to wait for a merge
+    or use FINAL. The physical cleanup happens asynchronously in the background.
+questions:
+  - id: q1
+    type: mcq
+    difficulty: 1
+    reviewed: false
+    source_url: https://clickhouse.com/docs/guides/developer/mutations
+    prompt: What are ALTER TABLE ... UPDATE and ALTER TABLE ... DELETE operations called in ClickHouse?
+    options:
+      - Mutations
+      - Merges
+      - Projections
+      - Transactions
+    answer: 0
+    explanation: Changing or deleting existing rows through ALTER TABLE is called a mutation.
+  - id: q2
+    type: mcq
+    difficulty: 2
+    reviewed: false
+    source_url: https://clickhouse.com/docs/guides/developer/mutations
+    prompt: Which statement about updating columns with ALTER TABLE ... UPDATE is true?
+    options:
+      - Columns that are part of the primary or sorting key cannot be updated
+      - Any column can be updated, including sorting key columns
+      - Only String columns can be updated
+      - Updates are only possible on empty tables
+    answer: 0
+    explanation: Sorting key columns determine how data is laid out in parts, so they cannot be updated.
+  - id: q3
+    type: mcq
+    difficulty: 2
+    reviewed: false
+    source_url: https://clickhouse.com/docs/get-started/quickstarts/mutations
+    prompt: What is characteristic of a lightweight delete (DELETE FROM)?
+    options:
+      - Rows are marked as deleted immediately and filtered from later queries, with physical cleanup happening later in the background
+      - It can only delete one row at a time
+      - It works on every table engine
+      - It rewrites all parts of the table before it returns
+    answer: 0
+    explanation: Lightweight deletes are available for the MergeTree family and clean up data asynchronously.
+  - id: q4
+    type: free_text
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/guides/developer/mutations
+    prompt: Why are mutations not meant for frequent updates in ClickHouse, and what alternatives exist?
+    key_points:
+      - ClickHouse is geared toward high-volume analytics, so mutations (ALTER ... UPDATE or DELETE) are for occasional changes to existing data
+      - By default a mutation runs asynchronously in the background, so its effect is not immediate
+      - Alternatives are deduplication (which avoids creating a mutation), lightweight updates, or lightweight deletes
+  - id: q5
+    type: application
+    difficulty: 4
+    reviewed: false
+    source_url: https://clickhouse.com/docs/get-started/quickstarts/mutations
+    prompt: >-
+      You must delete all rows for one customer from a large MergeTree table, and queries must stop returning them
+      right away. Which approach would you pick, and what happens behind the scenes?
+    key_points:
+      - Use a lightweight delete (DELETE FROM table WHERE ...)
+      - The rows are marked as deleted immediately and filtered out of all subsequent queries
+      - The physical cleanup happens asynchronously in the background, so there is no need to wait for a merge or use FINAL

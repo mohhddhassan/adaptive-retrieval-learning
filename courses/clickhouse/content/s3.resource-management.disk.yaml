@@ -1,0 +1,84 @@
+# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
+concept: s3.resource-management.disk
+learn:
+  source_urls:
+    - https://clickhouse.com/docs/reference/system-tables/storage_policies
+    - https://clickhouse.com/docs/concepts/core-concepts/merges
+  reviewed: false
+  summary: |
+    Disk is not only where the data lives. Merges write a new, larger part before the old parts are marked
+    inactive, and inactive parts are deleted only after old_parts_lifetime (8 minutes by default), so a table
+    briefly uses more space than its data size while merging.
+
+    MergeTree-family tables can store data on several block devices, which is useful when data splits naturally
+    into hot and cold. The disks, volumes and policies are defined in the server configuration and listed in
+    system.storage_policies. A table picks a policy with the storage_policy setting. With the default
+    move_factor of 0.1, data starts moving to the next volume when the free space of a volume drops below that
+    fraction.
+
+    You can also move data by age with a TTL rule such as TTL event_date + INTERVAL 1 YEAR TO VOLUME 'cold'. A
+    cold volume can be local or object storage. Background moves can be observed in system.moves. If no disk of a
+    volume has room for a new part, the insert fails with NOT_ENOUGH_SPACE.
+questions:
+  - id: q1
+    type: mcq
+    difficulty: 1
+    reviewed: false
+    source_url: https://clickhouse.com/docs/reference/system-tables/storage_policies
+    prompt: How does a MergeTree table choose which disks it uses?
+    options:
+      - Through the storage_policy setting, which refers to a policy defined in the server configuration
+      - Through a column named disk in the table
+      - Through the ORDER BY clause
+      - Through a Keeper path
+    answer: 0
+    explanation: Policies with volumes and disks are defined in the server config, and the table selects one with storage_policy.
+  - id: q2
+    type: mcq
+    difficulty: 2
+    reviewed: false
+    source_url: https://clickhouse.com/docs/reference/system-tables/storage_policies
+    prompt: What does move_factor control, and what is its default?
+    options:
+      - When free space on a volume falls below this fraction, data starts moving to the next volume; the default is 0.1
+      - How many parts are merged at once; the default is 8
+      - How long old parts are kept; the default is 0.1 hours
+      - The share of data compressed with the slowest codec; the default is 0.1
+    answer: 0
+    explanation: move_factor triggers automatic moves to the next volume when free space gets low.
+  - id: q3
+    type: mcq
+    difficulty: 2
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/core-concepts/merges
+    prompt: Why can a table briefly use more disk space than its data size during merges?
+    options:
+      - The merged part is written before the source parts are deleted, which happens after old_parts_lifetime
+      - Merges duplicate every row to a replica
+      - Merges store a full backup first
+      - Indexes are stored twice until the next restart
+    answer: 0
+    explanation: Source parts become inactive and are deleted after old_parts_lifetime (8 minutes by default).
+  - id: q4
+    type: free_text
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/reference/system-tables/storage_policies
+    prompt: Describe two ways ClickHouse can move data from a fast volume to a cheaper one.
+    key_points:
+      - A storage policy with several volumes and move_factor moves data to the next volume when free space gets low
+      - A TTL rule with TO VOLUME or TO DISK moves data by age, for example after a year
+      - Moves run in the background and can be observed in system.moves
+  - id: q5
+    type: application
+    difficulty: 4
+    reviewed: false
+    source_url: https://clickhouse.com/docs/reference/system-tables/storage_policies
+    prompt: >-
+      A customer's local SSDs are 85 percent full and growing. Older data is rarely queried and they have
+      object storage available. What would you propose?
+    key_points:
+      - Define a storage policy with a hot volume on the local disks and a cold volume on the object storage disk
+      - Assign the policy to the tables with the storage_policy setting
+      - Use move_factor for automatic moves when space gets low, or TTL ... TO VOLUME to move data by age
+      - Inspect the policy in system.storage_policies and the moves in system.moves; insert fails with NOT_ENOUGH_SPACE if no disk has room

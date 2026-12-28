@@ -1,0 +1,66 @@
+course:
+  id: clickhouse
+  title: ClickHouse
+
+# Canonical ARL curriculum. Each leaf is a "concept": the unit that gets
+# questions, mastery tracking and review scheduling.
+sessions:
+  - id: s1
+    title: Storage Fundamentals
+    topics:
+      - {id: what-is-clickhouse, title: What is ClickHouse}
+      - {id: getting-to-know, title: Getting to know ClickHouse}
+      - id: mergetree
+        title: Understanding the MergeTree engine
+        subtopics:
+          - {id: how-data-is-stored, title: How data is stored}
+          - {id: background-processes, title: What happens in the background}
+          - {id: modifying-data, title: How to modify data}
+  - id: s2
+    title: Clusters & Replication
+    topics:
+      - id: cluster-setup
+        title: Setting up a cluster
+        subtopics:
+          - {id: replication, title: Understanding replication}
+          - {id: creating-tables, title: Creating tables in a cluster}
+          - {id: querying-distributed, title: Querying distributed tables}
+          - {id: inserting-data, title: Inserting data into a cluster}
+  - id: s3
+    title: Resource Management & Debugging
+    topics:
+      - id: resource-management
+        title: Resource management
+        subtopics:
+          - {id: disk, title: Disk}
+          - {id: memory, title: Memory}
+          - {id: cpu, title: CPU}
+          - {id: network, title: Network}
+      - {id: debugging, title: How to debug issues}
+  - id: s4
+    title: Administration
+    topics:
+      - {id: install-upgrade, title: Installation and upgrade}
+      - id: configuration
+        title: Configuration
+        subtopics:
+          - {id: storage-policies, title: Storage policies}
+          - {id: user-management, title: User management}
+      - {id: monitoring, title: Monitoring}
+      - {id: keeper, title: ZooKeeper and Keeper}
+      - {id: backup, title: Backup}
+      - {id: integrations, title: Integrations}
+  - id: s5
+    title: Practical Scenarios
+    gate: mastery   # unlocks once every earlier concept has reached review
+    topics:
+      - {id: too-many-parts, title: "Scenario: ingest is creating too many parts"}
+      - {id: memory-limit, title: "Scenario: a query fails on its memory limit"}
+      - {id: slow-dashboard, title: "Scenario: a dashboard got slow as data grew"}
+      - {id: replica-readonly, title: "Scenario: a replica goes read-only"}
+      - {id: cluster-design, title: "Scenario: designing a cluster for a new customer"}
+      - {id: upgrade-plan, title: "Scenario: planning a production upgrade"}
+      - {id: backup-plan, title: "Scenario: designing backup and recovery"}
+      - {id: data-loading, title: "Scenario: loading data from files and streams"}
+      - {id: access-control, title: "Scenario: locking down access for analysts"}
+      - {id: disk-pressure, title: "Scenario: disks are filling up"}

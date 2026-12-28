@@ -1,0 +1,202 @@
+import type { Database } from 'bun:sqlite';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { parse } from 'yaml';
+import type { QType } from './grader';
+
+export interface QuestionDef {
+  id: string; // globally unique: <conceptId>.<local id>
+  conceptId: string;
+  type: QType;
+  difficulty: number;
+  prompt: string;
+  options: string[] | null;
+  answer: number | null;
+  keyPoints: string[] | null;
+  explanation: string | null;
+  sourceUrl: string | null;
+  reviewed: boolean;
+}
+
+export interface ConceptDef {
+  id: string;
+  sessionId: string;
+  sessionTitle: string;
+  topicTitle: string;
+  title: string;
+  position: number;
+  gate: 'none' | 'mastery';
+  learn: { summary: string; sourceUrls: string[]; reviewed: boolean } | null;
+  questions: QuestionDef[];
+}
+
+export interface CourseDef {
+  id: string;
+  title: string;
+  concepts: ConceptDef[];
+}
+
+const QTYPES: QType[] = ['mcq', 'free_text', 'application'];
+
+// Authors tend to write the right option first. Shuffle once, deterministically per question id, so the
+// position is stable between runs but does not give the answer away. Set `shuffle: false` to keep the order.
+function hashString(s: string): number {
+  let h = 2166136261;
+  for (const ch of s) {
+    h ^= ch.charCodeAt(0);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+function mulberry32(seed: number): () => number {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+export function shuffleOptions(id: string, options: string[], answer: number): { options: string[]; answer: number } {
+  const order = options.map((_, i) => i);
+  const rand = mulberry32(hashString(id));
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return { options: order.map((i) => options[i]), answer: order.indexOf(answer) };
+}
+
+/** Flatten sessions > topics > subtopics into leaf concepts, in curriculum order. */
+export function flattenCurriculum(doc: any): Omit<ConceptDef, 'learn' | 'questions'>[] {
+  const out: Omit<ConceptDef, 'learn' | 'questions'>[] = [];
+  let position = 0;
+  for (const s of doc.sessions ?? []) {
+    for (const t of s.topics ?? []) {
+      const subs: any[] | undefined = t.subtopics?.length ? t.subtopics : undefined;
+      for (const leaf of subs ?? [t]) {
+        position += 1;
+        out.push({
+          id: subs ? `${s.id}.${t.id}.${leaf.id}` : `${s.id}.${t.id}`,
+          sessionId: s.id,
+          sessionTitle: s.title,
+          topicTitle: t.title,
+          title: leaf.title,
+          position,
+          gate: s.gate === 'mastery' ? 'mastery' : 'none',
+        });
+      }
+    }
+  }
+  return out;
+}
+
+function fail(file: string, msg: string): never {
+  throw new Error(`${file}: ${msg}`);
+}
+
+function parseQuestions(file: string, conceptId: string, raw: any[]): QuestionDef[] {
+  const seen = new Set<string>();
+  return raw.map((q, i) => {
+    const where = `question #${i + 1}`;
+    const localId = String(q.id ?? '');
+    if (!localId) fail(file, `${where} is missing "id"`);
+    if (seen.has(localId)) fail(file, `${where}: duplicate id "${localId}"`);
+    seen.add(localId);
+    if (!QTYPES.includes(q.type)) fail(file, `${where} (${localId}): type must be one of ${QTYPES.join(', ')}`);
+    if (typeof q.prompt !== 'string' || !q.prompt.trim()) fail(file, `${where} (${localId}): missing prompt`);
+    const difficulty = Number(q.difficulty ?? 1);
+    if (!Number.isInteger(difficulty) || difficulty < 1 || difficulty > 5) fail(file, `${localId}: difficulty must be 1-5`);
+    let options: string[] | null = null;
+    let answer: number | null = null;
+    let keyPoints: string[] | null = null;
+    if (q.type === 'mcq') {
+      if (!Array.isArray(q.options) || q.options.length < 2) fail(file, `${localId}: an mcq needs at least 2 options`);
+      const opts: string[] = q.options.map(String);
+      const idx = Number(q.answer);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= opts.length) fail(file, `${localId}: "answer" must be a valid option index`);
+      options = opts;
+      answer = idx;
+      if (q.shuffle !== false) ({ options, answer } = shuffleOptions(`${conceptId}.${localId}`, opts, idx));
+    } else {
+      if (!Array.isArray(q.key_points) || q.key_points.length === 0) fail(file, `${localId}: ${q.type} questions need key_points`);
+      keyPoints = q.key_points.map(String);
+    }
+    return {
+      id: `${conceptId}.${localId}`,
+      conceptId,
+      type: q.type as QType,
+      difficulty,
+      prompt: q.prompt.trim(),
+      options,
+      answer,
+      keyPoints,
+      explanation: q.explanation ? String(q.explanation).trim() : null,
+      sourceUrl: q.source_url ? String(q.source_url) : null,
+      reviewed: q.reviewed === true,
+    };
+  });
+}
+
+export function loadCourses(dir: string): CourseDef[] {
+  if (!existsSync(dir)) throw new Error(`Courses directory not found: ${dir}`);
+  const courses: CourseDef[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const courseDir = path.join(dir, entry.name);
+    const curFile = path.join(courseDir, 'curriculum.yaml');
+    if (!existsSync(curFile)) continue;
+    const doc = parse(readFileSync(curFile, 'utf8'));
+    if (!doc?.course?.id || !doc?.course?.title) fail(curFile, 'needs a "course: {id, title}" header');
+    const concepts: ConceptDef[] = flattenCurriculum(doc).map((c) => ({ ...c, learn: null, questions: [] }));
+    const byId = new Map(concepts.map((c) => [c.id, c]));
+
+    const contentDir = path.join(courseDir, 'content');
+    if (existsSync(contentDir)) {
+      for (const f of readdirSync(contentDir).filter((n) => n.endsWith('.yaml')).sort()) {
+        const file = path.join(contentDir, f);
+        const c = parse(readFileSync(file, 'utf8'));
+        const concept = byId.get(String(c?.concept));
+        if (!concept) fail(file, `concept "${c?.concept}" is not in curriculum.yaml`);
+        if (c.learn) {
+          if (typeof c.learn.summary !== 'string' || !c.learn.summary.trim()) fail(file, 'learn.summary is empty');
+          const urls = c.learn.source_urls ?? (c.learn.source_url ? [c.learn.source_url] : []);
+          concept.learn = { summary: c.learn.summary.trim(), sourceUrls: urls.map(String), reviewed: c.learn.reviewed === true };
+        }
+        concept.questions = parseQuestions(file, concept.id, c.questions ?? []);
+      }
+    }
+    courses.push({ id: doc.course.id, title: doc.course.title, concepts });
+  }
+  return courses;
+}
+
+export function syncContent(db: Database, courses: CourseDef[]): void {
+  const tx = db.transaction(() => {
+    for (const course of courses) {
+      db.query('INSERT OR REPLACE INTO courses (id, title) VALUES (?, ?)').run(course.id, course.title);
+      db.query('DELETE FROM questions WHERE concept_id IN (SELECT id FROM concepts WHERE course_id = ?)').run(course.id);
+      db.query('DELETE FROM concepts WHERE course_id = ?').run(course.id);
+      for (const c of course.concepts) {
+        db.query(
+          `INSERT INTO concepts (id, course_id, session_id, session_title, topic_title, title, position, learn_summary, learn_source_urls, learn_reviewed, gate)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ).run(
+          c.id, course.id, c.sessionId, c.sessionTitle, c.topicTitle, c.title, c.position,
+          c.learn?.summary ?? null, c.learn ? JSON.stringify(c.learn.sourceUrls) : null, c.learn?.reviewed ? 1 : 0, c.gate,
+        );
+        for (const q of c.questions) {
+          db.query(
+            `INSERT INTO questions (id, concept_id, type, difficulty, prompt, options, answer, key_points, explanation, source_url, reviewed)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          ).run(
+            q.id, q.conceptId, q.type, q.difficulty, q.prompt,
+            q.options ? JSON.stringify(q.options) : null, q.answer,
+            q.keyPoints ? JSON.stringify(q.keyPoints) : null, q.explanation, q.sourceUrl, q.reviewed ? 1 : 0,
+          );
+        }
+      }
+    }
+  });
+  tx();
+}

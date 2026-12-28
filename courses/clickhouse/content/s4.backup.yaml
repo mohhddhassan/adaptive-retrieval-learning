@@ -1,0 +1,82 @@
+# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
+concept: s4.backup
+learn:
+  source_urls:
+    - https://clickhouse.com/docs/concepts/features/backup-restore/local-disk
+    - https://clickhouse.com/docs/concepts/features/backup-restore/s3-endpoint
+  reviewed: false
+  summary: |
+    ClickHouse has BACKUP and RESTORE statements. You choose what to back up (a TABLE, a DATABASE, or ALL,
+    optionally with exclusions), where to put it (TO), and optionally ON CLUSTER. Destinations are a File, a Disk
+    that is listed as an allowed disk in the backups configuration, or an S3 endpoint with credentials. An S3 disk
+    can be used for BACKUP and RESTORE like a local disk, but it should not be used for MergeTree data itself.
+
+    A full backup is self-contained. An incremental backup stores only the changes since a base backup:
+    BACKUP ... TO Disk('backups', 'incremental.zip') SETTINGS base_backup = Disk('backups', 'base.zip'). The base
+    backup must be kept, because the incremental depends on it. To restore, name only the incremental backup; the
+    base is included automatically. RESTORE TABLE source AS target FROM ... can restore into a new table name,
+    which is handy for checking a backup without touching the original.
+questions:
+  - id: q1
+    type: mcq
+    difficulty: 1
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/features/backup-restore/local-disk
+    prompt: Which setting turns a BACKUP into an incremental backup?
+    options:
+      - SETTINGS base_backup = ... pointing at the base backup
+      - SETTINGS incremental = 1
+      - ON CLUSTER
+      - TO File
+    answer: 0
+    explanation: An incremental backup names its base backup with the base_backup setting.
+  - id: q2
+    type: mcq
+    difficulty: 2
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/features/backup-restore/local-disk
+    prompt: When restoring from an incremental backup, what do you specify?
+    options:
+      - Only the incremental backup; the base is included automatically
+      - Both the base and the incremental backup, in separate statements
+      - Only the base backup
+      - A Keeper path
+    answer: 0
+    explanation: The incremental backup contains the reference to its base, so you restore from it alone.
+  - id: q3
+    type: mcq
+    difficulty: 2
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/features/backup-restore/local-disk
+    prompt: What is true of a disk used as a backup destination?
+    options:
+      - It must be listed as an allowed disk in the backups configuration
+      - It must hold the MergeTree data too
+      - It must be a local disk, never S3
+      - It must be the default disk
+    answer: 0
+    explanation: Backup destinations are limited to disks listed under allowed_disk in the configuration.
+  - id: q4
+    type: free_text
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/features/backup-restore/local-disk
+    prompt: Compare a full and an incremental backup, including what you must keep.
+    key_points:
+      - A full (base) backup is the initial, complete backup
+      - An incremental backup stores only changes since the base backup
+      - The base backup must be kept available, because the incremental depends on it
+      - You restore by naming the incremental backup, which includes the base
+  - id: q5
+    type: application
+    difficulty: 4
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/features/backup-restore/s3-endpoint
+    prompt: >-
+      A customer wants frequent backups that use little storage, and a way to prove they restore correctly without
+      touching production. What would you propose?
+    key_points:
+      - Take a base backup periodically and incremental backups between them using base_backup, so each backup stores only the changes
+      - Write them to an S3 endpoint or an allowed backup disk, using ON CLUSTER where the data spans several nodes
+      - Keep the base backup for as long as incrementals depend on it
+      - Test by restoring into a new table name, for example RESTORE TABLE x AS x_restored, and compare with the original

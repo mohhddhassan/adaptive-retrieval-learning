@@ -1,0 +1,88 @@
+# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
+concept: s4.keeper
+learn:
+  source_urls:
+    - https://clickhouse.com/docs/guides/oss/deployment-and-scaling/keeper
+    - https://clickhouse.com/docs/guides/sre/keeper/clickhouse-keeper
+  reviewed: false
+  summary: |
+    ClickHouse Keeper provides the coordination system for data replication and distributed DDL queries. It is
+    compatible with ZooKeeper: it uses a compatible client-server protocol, so standard ZooKeeper clients work, and
+    by default it gives the same guarantees (linearizable writes, non-linearizable reads). It is written in C++ and
+    uses the Raft algorithm. Its inter-server protocol is incompatible with ZooKeeper, so a mixed ZooKeeper and
+    Keeper quorum is impossible.
+
+    Keeper can run standalone or embedded in the ClickHouse server. Either way it is configured in a keeper_server
+    section: tcp_port for clients, server_id, a log and snapshot path, coordination_settings, and a
+    raft_configuration listing each server with an id, hostname and Raft port. A server with can_become_leader set
+    to false is a learner. The documented examples use a three-node quorum. ClickHouse servers find Keeper through
+    the zookeeper section of their own configuration.
+
+    Keep the mapping from server_id to hostname consistent when the topology changes, and do not reuse a server_id
+    for a different server. Changing a hostname equals removing and re-adding the server. You can check Keeper with
+    four-letter commands over the client port, such as ruok, stat, srvr and mntr; an imok reply to ruok only means
+    the process is running, not that it has joined the quorum.
+questions:
+  - id: q1
+    type: mcq
+    difficulty: 1
+    reviewed: false
+    source_url: https://clickhouse.com/docs/guides/oss/deployment-and-scaling/keeper
+    prompt: What does ClickHouse Keeper provide to a ClickHouse cluster?
+    options:
+      - The coordination system for data replication and distributed DDL
+      - Long-term storage of query results
+      - Load balancing of client connections
+      - Compression of data parts
+    answer: 0
+    explanation: Keeper coordinates replication and ON CLUSTER DDL, and is compatible with ZooKeeper.
+  - id: q2
+    type: mcq
+    difficulty: 2
+    reviewed: false
+    source_url: https://clickhouse.com/docs/guides/oss/deployment-and-scaling/keeper
+    prompt: Can a quorum mix ZooKeeper and ClickHouse Keeper nodes?
+    options:
+      - No, their inter-server protocols are incompatible
+      - Yes, as long as ZooKeeper is the leader
+      - Yes, with a special proxy setting
+      - Only for read-only replicas
+    answer: 0
+    explanation: Clients are compatible, but the protocol between Keeper nodes is not, so the quorum cannot be mixed.
+  - id: q3
+    type: mcq
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/guides/sre/keeper/clickhouse-keeper
+    prompt: A Keeper node answers imok to the ruok command. What does that tell you?
+    options:
+      - The process is running and bound to its client port, but not necessarily that it joined the quorum
+      - The node has joined the quorum and is healthy
+      - The node is the leader
+      - All replicas are in sync
+    answer: 0
+    explanation: Use stat or mntr for the state with respect to the quorum.
+  - id: q4
+    type: free_text
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/guides/sre/keeper/clickhouse-keeper
+    prompt: What are the essential parts of a Keeper configuration?
+    key_points:
+      - A keeper_server section with tcp_port for clients and a unique server_id per node
+      - A raft_configuration listing each server's id, hostname and Raft port
+      - Log and snapshot storage paths and optional coordination_settings
+      - The ClickHouse servers point to Keeper through the zookeeper section of their configuration
+  - id: q5
+    type: application
+    difficulty: 4
+    reviewed: false
+    source_url: https://clickhouse.com/docs/guides/sre/keeper/clickhouse-keeper
+    prompt: >-
+      A customer must replace a failed Keeper node in a three-node ensemble using an automation script. What do
+      you warn them about, and how do you verify the result?
+    key_points:
+      - Keep the mapping between server_id and hostname consistent and never reuse an existing server_id for a different server
+      - Changing a hostname is equivalent to removing and re-adding the server, which needs enough remaining nodes to keep the quorum
+      - Verify with stat or mntr rather than relying on ruok returning imok
+      - Check that the ClickHouse servers still reach Keeper and that replicated tables are not read-only

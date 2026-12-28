@@ -1,0 +1,90 @@
+# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
+concept: s4.install-upgrade
+learn:
+  source_urls:
+    - https://clickhouse.com/docs/guides/oss/update
+    - https://clickhouse.com/docs/get-started/setup/self-managed/other-linux
+  reviewed: false
+  summary: |
+    On Debian-based systems install from the official deb packages (clickhouse-server and clickhouse-client). Where
+    deb or rpm packages are not possible, use the official pre-compiled tgz archives. For production, use the latest
+    stable version.
+
+    The upgrade guide gives a plan for a zero-downtime upgrade. First, keep your configuration changes in
+    config.d rather than in config.xml, because config.xml can be overwritten by an upgrade. Read the changelogs
+    for breaking changes between your current and target version. Test new or experimental features on a separate
+    server with the target version, because once new features are used you cannot downgrade.
+
+    Upgrade ClickHouse server separately from Keeper; Keeper must stay stable during the upgrade, and it only needs
+    upgrading when there is a security fix or you choose to. Upgrade the replicas one at a time: upgrade the server,
+    bring it up, wait for the Keeper messages to show it is stable, then continue with the next replica, and check
+    both logs. Servers may be updated at the same time as long as no shard ever has all its replicas offline.
+
+    ClickHouse aims for a one-year compatibility window (including two LTS versions): any two versions closer than
+    that should work together in a cluster. Mixed versions more than a year apart are never recommended. While
+    versions are mixed you may see expected errors, such as a checksum mismatch after a merge, which stop once all
+    replicas run the same version.
+questions:
+  - id: q1
+    type: mcq
+    difficulty: 1
+    reviewed: false
+    source_url: https://clickhouse.com/docs/guides/oss/update
+    prompt: Where should you keep your configuration changes so a package upgrade does not overwrite them?
+    options:
+      - In files under config.d, not in config.xml
+      - Directly in config.xml
+      - In the system.settings table
+      - In /tmp
+    answer: 0
+    explanation: config.xml may be overwritten during an upgrade, so customisations belong in config.d.
+  - id: q2
+    type: mcq
+    difficulty: 2
+    reviewed: false
+    source_url: https://clickhouse.com/docs/guides/oss/update
+    prompt: What compatibility window does ClickHouse aim for between versions in one cluster?
+    options:
+      - One year, including two LTS versions
+      - One week
+      - Any two versions at all
+      - Exactly one minor version
+    answer: 0
+    explanation: Versions less than a year apart (or with fewer than two LTS releases between them) should work together.
+  - id: q3
+    type: mcq
+    difficulty: 2
+    reviewed: false
+    source_url: https://clickhouse.com/docs/guides/oss/update
+    prompt: How should the upgrade of ClickHouse Keeper be handled relative to the servers?
+    options:
+      - Upgrade the servers first; Keeper needs to stay stable and is not upgraded unless required
+      - Always upgrade Keeper first in the same step
+      - Upgrade Keeper and all servers in a single restart
+      - Never upgrade Keeper
+    answer: 0
+    explanation: Keeper stability is required during the process, so it is upgraded separately and only when needed.
+  - id: q4
+    type: free_text
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/guides/oss/update
+    prompt: Outline the steps of a zero-downtime upgrade of a replicated cluster.
+    key_points:
+      - Make sure configuration changes are in config.d and not in config.xml
+      - Read the changelogs for breaking changes between the current and target versions
+      - Upgrade one replica at a time and wait for the Keeper messages to show it is stable before moving on
+      - Check the ClickHouse and Keeper logs, and never take every replica of a shard offline at once
+  - id: q5
+    type: application
+    difficulty: 4
+    reviewed: false
+    source_url: https://clickhouse.com/docs/guides/oss/update
+    prompt: >-
+      A customer runs a version that is about eighteen months old and wants to jump straight to the newest release
+      on a production cluster. What do you advise?
+    key_points:
+      - The compatibility window is about one year, so the old and new version may not be able to run together in one cluster
+      - Read the changelogs from the current to the target version for breaking changes
+      - Test new features on a separate server first, since downgrading stops working once new features are used
+      - Upgrade replica by replica, waiting for Keeper to be stable, and consider upgrading in steps rather than one big jump

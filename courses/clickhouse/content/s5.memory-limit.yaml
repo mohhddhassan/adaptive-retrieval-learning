@@ -1,0 +1,42 @@
+# DRAFT scenario: grounded in the docs pages named in each source_url, not yet reviewed.
+concept: s5.memory-limit
+questions:
+  - id: q1
+    type: mcq
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/reference/settings/session-settings/max-memory-usage
+    prompt: A query fails with a memory limit error even though the machine has plenty of free RAM. What explains this best?
+    options:
+      - max_memory_usage limits one query on one server regardless of the machine's total RAM
+      - ClickHouse never uses more than 1 GB per query
+      - The server restarted during the query
+      - The query log was full
+    answer: 0
+    explanation: The per-query limit does not consider available memory; user and server limits also apply.
+  - id: q2
+    type: application
+    difficulty: 4
+    reviewed: false
+    source_url: https://clickhouse.com/docs/reference/settings/session-settings/max-memory-usage
+    prompt: >-
+      One analyst's exploratory queries keep hitting memory limits and sometimes slow others down. How do you
+      diagnose it and protect everyone?
+    key_points:
+      - Look at peak memory per query in system.query_log and current usage with SHOW PROCESSLIST
+      - Identify which limit is hit: per query, per user (max_memory_usage_for_user) or the server limit
+      - Set limits for that user through user settings or a settings profile, for example ALTER USER ... SETTINGS
+      - A lower max_threads reduces a query's memory use, and server-level limits protect the whole server
+  - id: q3
+    type: application
+    difficulty: 4
+    reviewed: false
+    source_url: https://clickhouse.com/docs/reference/settings/server-settings/settings/max-server-memory-usage
+    prompt: >-
+      A customer runs ClickHouse next to other services on the same host and wants to make sure ClickHouse leaves
+      memory for them. What do you configure and how does it behave?
+    key_points:
+      - max_server_memory_usage_to_ram_ratio caps the server's memory as a share of available memory, 0.9 by default
+      - max_server_memory_usage sets an absolute cap in bytes
+      - At runtime the limit follows the memory other processes leave free, so the server leaves headroom
+      - Per-user and per-query limits sit below the server limit and the tightest one applies
