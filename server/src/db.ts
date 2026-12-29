@@ -2,6 +2,9 @@ import { Database } from 'bun:sqlite';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 
+const INTRODUCTION_COLUMN = `introduced_via TEXT NOT NULL DEFAULT 'legacy'
+  CHECK (introduced_via IN ('session', 'placement', 'legacy'))`;
+
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS courses (id TEXT PRIMARY KEY, title TEXT NOT NULL);
 
@@ -62,6 +65,7 @@ CREATE TABLE IF NOT EXISTS concept_state (
   lapses INTEGER NOT NULL,
   reps INTEGER NOT NULL,
   introduced_at INTEGER NOT NULL,
+  ${INTRODUCTION_COLUMN},
   PRIMARY KEY (user_id, concept_id)
 );
 
@@ -85,8 +89,49 @@ export function openDb(file: string): Database {
   return db;
 }
 
-/** Brings databases created by older versions up to date. Content tables are rebuilt on start, so only columns matter. */
+/** Run each schema change together with its data migration, once per database. */
 function migrate(db: Database): void {
-  const cols = db.query('PRAGMA table_info(concepts)').all() as { name: string }[];
-  if (!cols.some((c) => c.name === 'gate')) db.exec("ALTER TABLE concepts ADD COLUMN gate TEXT NOT NULL DEFAULT 'none'");
+  db.transaction(() => {
+    const concepts = db.query('PRAGMA table_info(concepts)').all() as { name: string }[];
+    if (!concepts.some((c) => c.name === 'gate')) db.exec("ALTER TABLE concepts ADD COLUMN gate TEXT NOT NULL DEFAULT 'none'");
+
+    const columns = db.query('PRAGMA table_info(concept_state)').all() as { name: string }[];
+    if (columns.some((c) => c.name === 'introduced_via')) return;
+
+    db.exec(`ALTER TABLE concept_state ADD COLUMN ${INTRODUCTION_COLUMN}`);
+    backfillIntroductions(db);
+  }).immediate();
+}
+
+/**
+ * Old session introductions have no previous state. Placement credits are recorded
+ * when a run finishes, including concepts that were never directly questioned.
+ * Require the exact introduction time so later reviews and retakes cannot reclassify a row.
+ * Missing or conflicting evidence leaves the default 'legacy' value.
+ */
+function backfillIntroductions(db: Database): void {
+  db.exec(`
+    WITH evidence(user_id, concept_id, at, source) AS (
+      SELECT user_id, concept_id, at, 'session'
+      FROM attempts
+      WHERE context = 'session' AND prev_state IS NULL
+
+      UNION ALL
+
+      SELECT r.user_id, json_extract(item.value, '$.conceptId'), r.finished_at, 'placement'
+      FROM placement_runs AS r,
+           json_each(CASE WHEN json_valid(r.result) THEN r.result ELSE '[]' END) AS item
+      WHERE r.finished_at IS NOT NULL AND item.type = 'object'
+        AND json_extract(item.value, '$.level') IN ('known', 'shaky')
+    ),
+    origins AS (
+      SELECT user_id, concept_id, at, min(source) AS source
+      FROM evidence
+      GROUP BY user_id, concept_id, at
+      HAVING count(DISTINCT source) = 1
+    )
+    UPDATE concept_state AS cs SET introduced_via = o.source
+    FROM origins AS o
+    WHERE cs.user_id = o.user_id AND cs.concept_id = o.concept_id AND cs.introduced_at = o.at
+  `);
 }

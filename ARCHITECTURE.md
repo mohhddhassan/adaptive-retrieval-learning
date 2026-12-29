@@ -15,11 +15,19 @@ Bun runs the API and serves the built React app from `web/dist`. During developm
 
 The optional entrance test samples concepts within each session using a binary search over curriculum order. It tries to confirm the highest passing concept with a written question. A confirmed range starts in review and returns in three days. An unconfirmed range starts in learning and is due immediately. Other concepts stay unseen. Placement leaves existing progress intact.
 
-This approach assumes earlier concepts are familiar if a later one is familiar. The result is an estimate for the range. In this version, placement credits also count towards the daily limit on the day they are recorded.
+This approach assumes earlier concepts are familiar if a later one is familiar. The result is an estimate for the range.
 
 The regular queue puts due reviews first, ordered by estimated forgetting risk. The scheduler uses an SM-2-style calculation with four grades. A missed answer comes back in ten minutes. Successful reviews increase the interval. The engine prefers multiple choice for the first two successes, written recall for the next two and application questions thereafter. It falls back to available formats and favours the least recently attempted question in the selected format.
 
 A new concept normally unlocks after the previous playable one has been started. A session marked `gate: mastery` requires all earlier playable sessions to be in review before its first concept unlocks. Placement skips gated sessions. The map also lets the learner practise a concept directly.
+
+## Daily allowance
+
+`DAILY_NEW_CAP` limits how many new concepts the regular queue offers each learner across all courses. The allowance resets at local midnight on the server. Opening a lesson costs nothing. The first graded answer to an unseen concept counts once, even if the answer is incorrect. The dashboard and queue share this count.
+
+The course map always allows direct study. Answering a question on an unseen concept this way counts towards the same allowance and can take the day's total above the cap. Further automatic introductions pause until the next day. Due reviews remain available.
+
+Each progress row keeps its original `introduced_at` and `introduced_via` on reviews, grade corrections and placement retakes. Only `session` introductions count. The first startup with an older database matches the learner, concept and introduction time against first session attempts and completed placement results. Confirmed credits get `placement`. Missing or conflicting history stays `legacy` and consumes no allowance.
 
 ## Grading and data
 
