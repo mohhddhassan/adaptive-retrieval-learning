@@ -22,9 +22,12 @@ interface QuestionRow {
   id: string; concept_id: string; type: QType; difficulty: number; prompt: string; options: string | null;
   answer: number | null; key_points: string | null; explanation: string | null; source_url: string | null; reviewed: number;
 }
+type Introduction = 'session' | 'placement';
+
 interface StateRow {
   concept_id: string; state: ConceptStatus; ease: number; interval_days: number; due_at: number;
   last_reviewed_at: number | null; lapses: number; reps: number; introduced_at: number;
+  introduced_via: Introduction | 'legacy';
 }
 
 export interface EngineOptions {
@@ -93,22 +96,29 @@ export class Engine {
     return new Map(rows.map((r) => [r.concept_id, r]));
   }
 
-  private saveState(userId: string, conceptId: string, s: ConceptState, now: number): void {
+  // Only the original insert sets the introduction time and source. Reviews and corrections preserve both.
+  private saveState(userId: string, conceptId: string, s: ConceptState, now: number, source: Introduction): void {
     this.db
       .query(
-        `INSERT INTO concept_state (user_id, concept_id, state, ease, interval_days, due_at, last_reviewed_at, lapses, reps, introduced_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO concept_state (user_id, concept_id, state, ease, interval_days, due_at, last_reviewed_at, lapses, reps, introduced_at, introduced_via)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(user_id, concept_id) DO UPDATE SET
            state = excluded.state, ease = excluded.ease, interval_days = excluded.interval_days, due_at = excluded.due_at,
            last_reviewed_at = excluded.last_reviewed_at, lapses = excluded.lapses, reps = excluded.reps`,
       )
-      .run(userId, conceptId, s.state, s.ease, s.intervalDays, s.dueAt, s.lastReviewedAt, s.lapses, s.reps, now);
+      .run(userId, conceptId, s.state, s.ease, s.intervalDays, s.dueAt, s.lastReviewedAt, s.lapses, s.reps, now, source);
   }
 
-  private startOfDay(now: number): number {
-    const d = new Date(now);
-    d.setHours(0, 0, 0, 0);
-    return d.getTime();
+  // One allowance per learner across all courses. Local calendar days can be shorter or longer than 24 hours.
+  private countNewToday(states: ReadonlyMap<string, StateRow>, now: number): number {
+    const day = new Date(now);
+    const start = day.setHours(0, 0, 0, 0);
+    const end = day.setHours(24, 0, 0, 0);
+    let count = 0;
+    for (const s of states.values()) {
+      if (s.introduced_via === 'session' && s.introduced_at >= start && s.introduced_at < end) count++;
+    }
+    return count;
   }
 
   /**
@@ -203,7 +213,7 @@ export class Engine {
         draftCount: counts.get(c.id)?.drafts ?? 0,
       });
     }
-    const newToday = [...states.values()].filter((s) => s.introduced_at >= this.startOfDay(now)).length;
+    const newToday = this.countNewToday(states, now);
     const unlockedUnseen = this.unlockedUnseen(playable, states).length;
     const placed = this.db
       .query('SELECT 1 AS ok FROM placement_runs WHERE user_id = ? AND course_id = ? AND finished_at IS NOT NULL LIMIT 1')
@@ -244,7 +254,7 @@ export class Engine {
       .sort((a, b) => forgettingRisk(toState(states.get(b.id)!), now) - forgettingRisk(toState(states.get(a.id)!), now));
     if (due.length) return this.reviewItem(due[0], userId, states.get(due[0].id)!.reps, due.length - 1);
 
-    const newToday = [...states.values()].filter((s) => s.introduced_at >= this.startOfDay(now)).length;
+    const newToday = this.countNewToday(states, now);
     const next = this.unlockedUnseen(playable, states)[0];
     if (next && newToday < this.opts.dailyNewCap) return this.newItem(next, userId);
 
@@ -327,8 +337,10 @@ export class Engine {
     const existing = this.db.query('SELECT * FROM concept_state WHERE user_id = ? AND concept_id = ?').get(userId, q.concept_id) as StateRow | null;
     const prev = existing ? toState(existing) : null;
     const next = review(prev ?? initialState(now), gradeFromScore(outcome.score), now);
-    this.saveState(userId, q.concept_id, next, now);
-    const attemptId = this.recordAttempt(userId, q, body, outcome, now, 'session', prev);
+    const attemptId = this.db.transaction(() => {
+      this.saveState(userId, q.concept_id, next, now, 'session');
+      return this.recordAttempt(userId, q, body, outcome, now, 'session', prev);
+    })();
     return {
       attemptId,
       score: outcome.score,
@@ -358,7 +370,7 @@ export class Engine {
     if (latest.id !== a.id) throw new HttpError(409, 'Only the most recent attempt on a concept can be corrected');
     const base: ConceptState = a.prev_state ? JSON.parse(a.prev_state) : initialState(a.at);
     const next = review(base, gradeFromScore(score), a.at);
-    this.saveState(userId, a.concept_id, next, a.at);
+    this.saveState(userId, a.concept_id, next, a.at, 'session');
     this.db.query("UPDATE attempts SET score = ?, graded_by = 'override' WHERE id = ?").run(score, a.id);
     return { attemptId: a.id, score, grade: gradeFromScore(score), next: { state: next.state, dueAt: next.dueAt, intervalDays: next.intervalDays } };
   }
@@ -433,7 +445,7 @@ export class Engine {
     const info = new Map((this.db.query('SELECT * FROM concepts WHERE course_id = ?').all(run.course_id) as ConceptRow[]).map((c) => [c.id, c]));
     const tx = this.db.transaction(() => {
       for (const r of res) {
-        if (r.level !== 'unknown' && !states.has(r.conceptId)) this.saveState(userId, r.conceptId, fromPlacement(r.level, now), now);
+        if (r.level !== 'unknown' && !states.has(r.conceptId)) this.saveState(userId, r.conceptId, fromPlacement(r.level, now), now, 'placement');
       }
       this.db.query('UPDATE placement_runs SET state = ?, finished_at = ?, result = ? WHERE id = ?').run(JSON.stringify(state), now, JSON.stringify(res), run.id);
     });

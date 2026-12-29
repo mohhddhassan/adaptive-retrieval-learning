@@ -155,6 +155,10 @@ describe('entrance test over HTTP', () => {
     expect(d.sessions[0].concepts[0].status).toBe('review');
     expect(d.sessions[1].concepts[0].status).toBe('unseen');
     expect(d.sessions[1].concepts[0].unlocked).toBe(true); // the frontier moved to session 2
+    expect(d.summary).toMatchObject({ newToday: 0, newAvailable: 1, dailyNewCap: 3 });
+    const next = (await call('/api/session/next?course=clickhouse')).body;
+    expect(next.kind).toBe('new');
+    expect(next.concept.id).toBe('s2.cluster-setup.replication');
   });
 
   test('an answer for the wrong question or a finished run is rejected', async () => {
