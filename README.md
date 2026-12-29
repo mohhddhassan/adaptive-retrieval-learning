@@ -1,52 +1,76 @@
-# Adaptive Retrieval Learning
+<p align="center">
+  <img src="assets/brand/arl-icon.svg" width="72" height="72" alt="ARL">
+</p>
 
-ARL is a local study app that helps you decide what to practise next. Work through a short lesson, answer a question from memory and see when the concept will come up again.
+<h1 align="center">Adaptive Retrieval Learning</h1>
 
-Courses live in YAML files, separate from the scheduling and grading code. The first course covers **ClickHouse** with 21 core concepts, 10 practical scenarios and 135 questions. The material is still in draft. Each question links to its source so you can check the explanation.
+<p align="center">
+  <strong>A local study app that schedules reviews based on what you remember.</strong>
+</p>
 
-## Run locally
+<p align="center">
+  <img src="docs/stack.svg" alt="Built with Bun, React, TypeScript and SQLite. MIT licensed.">
+</p>
 
-The project uses [Bun](https://bun.sh) for the server and package scripts. The web build and tests also use [Node.js](https://nodejs.org/). Tested with Bun 1.5 and Node.js 24.
+Get your first [ClickHouse](courses/clickhouse/curriculum.yaml) question right and ARL brings that concept back in **three days**. Choose **I don't know** and it comes back in **ten minutes**.
 
-From the project root, run the following commands. Skip the first line if you already have a local configuration.
+<p align="center">
+  <a href="docs/screenshots/course-map.png"><img src="docs/screenshots/course-map.png" width="390" alt="ClickHouse course map showing two review dates and the next available lesson"></a>
+  <a href="docs/screenshots/answer-feedback.png"><img src="docs/screenshots/answer-feedback.png" width="390" alt="A correct answer, its explanation and the next review in three days"></a>
+</p>
+
+## Quick start
+
+With [Bun](https://bun.sh) and [Node.js](https://nodejs.org/) installed, run these commands from the repository root.
 
 ```sh
-cp .env.example .env
+test -f .env || cp .env.example .env
 bun run install:all
 bun run build
 bun run start
 ```
 
-Open [localhost:3001](http://localhost:3001). You can start a session immediately or take the optional entrance test. The default setup needs no API key or separate database server.
+Open [localhost:3001](http://localhost:3001) and select **Start today's session**, or take the optional entrance test to find a starting point. The default setup needs no API key or separate database server.
 
 ## How a session works
 
-1. Review concepts that are due, starting with the ones most at risk of being forgotten.
-2. Study new concepts in course order. The default daily limit is three.
-3. Practise with multiple choice, written answers and scenarios. The question format changes as you build a streak of successful answers.
-4. Check your feedback and next review date. You can also pick a concept directly from the course map.
+1. **Review what's due.** ARL prioritises the concepts you're most likely to forget.
+2. **Learn something new.** Read a [short lesson](docs/screenshots/lesson.png), then answer from memory. As you build a streak, questions progress from multiple choice to [written answers](docs/screenshots/written-answer.png) and practical scenarios.
+3. **Check your answer.** ARL scores multiple choice locally. For written answers, compare your response with the key points and rate how much you covered. Each score sets the next review date.
 
-## Settings
+By default, ARL introduces up to three new concepts per day across all courses. The first graded answer on a new concept counts toward that limit. You can always study directly from the map, even after you reach the limit.
 
-Edit `.env` and restart the server to apply changes. See [the example configuration](.env.example) for provider settings and paths.
+## Courses
 
-| Setting | Default in the example | Purpose |
+The first course covers **ClickHouse** with 21 core concepts, 10 practical scenarios and 135 questions. The material is still in draft. Each question links to its source for verification.
+
+Courses are defined in YAML, separate from the scheduling and grading code. To adapt ARL to another subject, see the [course format](ARCHITECTURE.md#course-format) and [example lesson](courses/clickhouse/content/s1.what-is-clickhouse.yaml). The interface currently opens the first course by title.
+
+## Configuration
+
+ARL is designed for one local learner and has no sign-in. Keep it on a trusted network. Edit `.env` and restart the server to apply changes. See [the example configuration](.env.example) for all settings.
+
+| Setting | Example default | Purpose |
 | --- | --- | --- |
-| `DAILY_NEW_CAP` | `3` | Limit new concepts in a daily session |
-| `ALLOW_UNREVIEWED` | `true` | Include draft questions. Keep this enabled to try the bundled course |
-| `LLM_PROVIDER` | `none` | Self-grade written answers or choose `openai`, `gemini` or `ollama` |
-| `DB_PATH` | `data/arl.db` | Store answers and progress in SQLite |
+| `DAILY_NEW_CAP` | `3` | New concepts per day in automatic sessions |
+| `ALLOW_UNREVIEWED` | `true` | Keep enabled to use the bundled draft questions |
+| `LLM_PROVIDER` | `none` | Self-grade or choose `openai`, `gemini` or `ollama` |
+| `DB_PATH` | `data/arl.db` | SQLite database location |
 
-ARL is designed for one local learner and has no sign-in. Keep the server on a trusted network. If you enable an AI grader, it receives the question, grading criteria and your written answer. Self-grading is available when the provider fails.
+If you enable an AI grader, it receives the question, grading criteria and your written answer. You can self-grade if the provider fails.
 
 ## Development
 
-Run `bun run dev:server` and `bun run dev:web` in separate terminals. Open [localhost:5173](http://localhost:5173) for the development UI.
+Run `bun run dev:server` and `bun run dev:web` in separate terminals, then open [localhost:5173](http://localhost:5173). Tested with Bun 1.5 and Node.js 24.
 
 | Command | Purpose |
 | --- | --- |
-| `bun run test:all` | Run server and UI tests |
+| `bun run test:all` | Run server and web tests |
 | `bun run typecheck` | Check both TypeScript projects |
 | `bun run review` | List course material awaiting review |
 
-See [Architecture](ARCHITECTURE.md) for the learning model, course format and content review process.
+See [Architecture](ARCHITECTURE.md) for the scheduler, data model and content review process.
+
+## License
+
+[MIT](LICENSE)

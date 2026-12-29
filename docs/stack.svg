@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="488" height="22" viewBox="0 0 488 22" role="img" aria-labelledby="title">
+  <title id="title">Bun, React, TypeScript, SQLite and MIT license</title>
+  <g font-family="Verdana, DejaVu Sans, sans-serif" font-size="11" text-anchor="middle" fill="#fff">
+    <g>
+      <rect width="98" height="22" rx="4" fill="#34313f"/>
+      <path d="M61 0h33q4 0 4 4v14q0 4-4 4H61z" fill="#6b36cf"/>
+      <text x="30.5" y="15">Runtime</text>
+      <text x="79.5" y="15">Bun</text>
+    </g>
+    <g transform="translate(104)">
+      <rect width="73" height="22" rx="4" fill="#34313f"/>
+      <path d="M27 0h42q4 0 4 4v14q0 4-4 4H27z" fill="#0a708a"/>
+      <text x="13.5" y="15">UI</text>
+      <text x="50" y="15">React</text>
+    </g>
+    <g transform="translate(183)">
+      <rect width="123" height="22" rx="4" fill="#34313f"/>
+      <path d="M49 0h70q4 0 4 4v14q0 4-4 4H49z" fill="#2866a9"/>
+      <text x="24.5" y="15">Code</text>
+      <text x="86" y="15">TypeScript</text>
+    </g>
+    <g transform="translate(312)">
+      <rect width="84" height="22" rx="4" fill="#34313f"/>
+      <path d="M30 0h50q4 0 4 4v14q0 4-4 4H30z" fill="#4c5596"/>
+      <text x="15" y="15">DB</text>
+      <text x="57" y="15">SQLite</text>
+    </g>
+    <g transform="translate(402)">
+      <rect width="86" height="22" rx="4" fill="#34313f"/>
+      <path d="M55 0h27q4 0 4 4v14q0 4-4 4H55z" fill="#19764c"/>
+      <text x="27.5" y="15">License</text>
+      <text x="70.5" y="15">MIT</text>
+    </g>
+  </g>
+</svg>
