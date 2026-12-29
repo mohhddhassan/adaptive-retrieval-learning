@@ -18,6 +18,17 @@ const result = (over: Partial<AnswerResult> = {}): AnswerResult => ({
 });
 
 describe('the app against a real server', () => {
+  test('the ARL logo returns to the course map from a lesson', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: "Start today's session" }));
+    expect(await screen.findByRole('heading', { name: 'What is ClickHouse' })).toBeInTheDocument();
+    const home = screen.getByRole('button', { name: 'ARL home' });
+    expect(within(home).getByRole('img', { name: 'ARL' })).toHaveAttribute('src');
+    await user.click(home);
+    expect(await screen.findByRole('heading', { name: 'ClickHouse' })).toBeInTheDocument();
+  });
+
   test('home shows the map, the draft banner and the locked scenario capstone', async () => {
     render(<App />);
     expect(await screen.findByRole('heading', { name: 'ClickHouse' })).toBeInTheDocument();

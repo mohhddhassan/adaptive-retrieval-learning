@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="322" height="132" viewBox="0 0 322 132" role="img" aria-label="Adaptive Retrieval Learning">
+  <defs>
+    <linearGradient id="violet" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="444" y2="511">
+      <stop stop-color="#9c56fb"/>
+      <stop offset=".125" stop-color="#924ff6"/>
+      <stop offset=".25" stop-color="#8543f0"/>
+      <stop offset=".375" stop-color="#7737e8"/>
+      <stop offset=".5" stop-color="#6b2cdd"/>
+      <stop offset=".625" stop-color="#6124d4"/>
+      <stop offset=".75" stop-color="#581bc9"/>
+      <stop offset=".875" stop-color="#4f0fbe"/>
+      <stop offset="1" stop-color="#4900b2"/>
+    </linearGradient>
+  </defs>
+  <g transform="scale(.275)">
+    <rect x="3.1" y=".1" width="473.8" height="479.2" rx="105.5" fill="url(#violet)"/>
+    <path fill="#fff" d="M116.9 381.6V100.9C116.9 88.4 126.2 78.7 138.5 78.7H255
+      C311.1 78.7 356.7 119.3 356.7 170.4
+      C356.7 220.6 314.8 257.2 264.7 262.9
+      C259.6 263.6 255.8 268.7 259.5 272.5L298.6 313.6
+      C304.2 319.7 303.6 328.2 298 333.3
+      C292.3 338.6 283.5 338.3 277.3 332.8L238 290.5
+      C232.5 284.1 229.8 277.4 229.8 268.5
+      C229.8 250.4 244.3 237.3 263 235.4
+      C302.3 231.7 329.1 205.8 329.1 170.4
+      C329.1 134.5 296.8 107.2 255 107.2H145.25V381.6
+      C145.25 400.6 116.9 400.6 116.9 381.6Z"/>
+    <path d="M311.9 349.7 342.9 382" fill="none" stroke="#ffbf34" stroke-width="29.2" stroke-linecap="round"/>
+  </g>
+  <path stroke="#161321" d="M165 86 187.1 40C187.8 38.5 188.7 38.5 189.4 40L211.5 86 M172 72H204.5
+    M228.5 86V39H250C268.7 39 268.7 65.5 250 65.5H228.5M247.6 65.5 263.8 86
+    M283.9 39V86H315" fill="none" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

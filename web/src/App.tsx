@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import logo from '../../assets/brand/arl-logo.svg';
+import logoDark from '../../assets/brand/arl-logo-dark.svg';
 import { api } from './api';
 import { Home } from './Home';
 import { Placement } from './Placement';
@@ -21,8 +23,13 @@ export default function App() {
   return (
     <div className="shell">
       <header className="top">
-        <button className="brand" onClick={home} aria-label="ARL home">ARL</button>
-        <span className="tagline">Adaptive retrieval learning</span>
+        <button className="brand" type="button" onClick={home} aria-label="ARL home">
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcSet={logoDark} />
+            <img src={logo} alt="ARL" width="112" height="46" />
+          </picture>
+        </button>
+        <span className="tagline">Adaptive Retrieval Learning</span>
       </header>
       <main>
         {error && <p className="error" role="alert">{error}</p>}
