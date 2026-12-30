@@ -1,8 +1,8 @@
-import { describe, expect, test } from 'bun:test';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { afterEach, describe, expect, test } from 'bun:test';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { loadCourses, shuffleOptions } from '../src/content';
+import { loadCourses, parseContent, shuffleOptions } from '../src/content';
 
 const coursesDir = path.resolve(import.meta.dir, '../../courses');
 const [course] = loadCourses(coursesDir);
@@ -56,6 +56,19 @@ describe('the bundled ClickHouse course', () => {
     }
   });
 
+  test('memory and upgrade scenarios keep all four readable criteria after YAML parsing', () => {
+    const points = (id: string) => scenario.find((c) => c.id === 'clickhouse.scenario.' + id)!
+      .questions.find((q) => q.id.endsWith('.q2'))!.keyPoints!;
+    const memory = points('memory-limit');
+    const upgrade = points('upgrade');
+    expect(memory).toHaveLength(4);
+    expect(memory[1]).toContain('max_memory_usage_for_user');
+    expect(upgrade).toHaveLength(4);
+    for (const [i, term] of ['config.d', 'target version', 'replica', 'logs'].entries()) {
+      expect(upgrade[i]).toContain(term);
+    }
+  });
+
   test('question ids and prompts are unique', () => {
     const all = course.concepts.flatMap((c) => c.questions);
     expect(all).toHaveLength(135);
@@ -88,13 +101,65 @@ describe('shuffleOptions', () => {
 });
 
 describe('content validation reports the file and field', () => {
+  const temporary: string[] = [];
+  afterEach(() => {
+    for (const dir of temporary.splice(0)) rmSync(dir, { recursive: true, force: true });
+  });
+
   function tmpCourse(content: string) {
     const dir = mkdtempSync(path.join(tmpdir(), 'arl-'));
+    temporary.push(dir);
     mkdirSync(path.join(dir, 'c', 'content'), { recursive: true });
     writeFileSync(path.join(dir, 'c', 'curriculum.yaml'), 'course: {id: c, title: C}\nsessions:\n  - id: s\n    title: S\n    topics: [{id: t, title: T}]\n');
     writeFileSync(path.join(dir, 'c', 'content', 'c.t.yaml'), content);
     return dir;
   }
+  const sample = { id: 'q1', prompt: 'Question', reviewed: false, source_url: 'https://example.org/reference' };
+  const written = { ...sample, type: 'free_text', key_points: ['First', 'Second'] };
+  const mcq = { ...sample, type: 'mcq', options: ['One', 'Two'], answer: 0 };
+  const read = (question: object, learn?: object) =>
+    parseContent('c.t.yaml', { concept: 'c.t', questions: [question], learn });
+
+  test('reports the file, local question and position of an unquoted YAML mapping', () => {
+    const dir = tmpCourse([
+      'concept: c.t', 'questions:', '  - id: q2', '    type: application', '    prompt: Upgrade',
+      '    reviewed: false', '    source_url: https://example.org/reference',
+      '    key_points:', '      - Check the version', '      - Before: read the notes',
+    ].join('\n'));
+    expect(() => loadCourses(dir)).toThrow('c.t.yaml: q2.key_points[1]');
+  });
+
+  test('rejects blank, coerced or duplicated criteria and answer options', () => {
+    for (const bad of ['', '   ', null, 7, true, ['value'], { Before: 'check' }, '[object Object]']) {
+      expect(() => read({ ...written, key_points: ['valid', bad] })).toThrow('q1.key_points[1]');
+      expect(() => read({ ...mcq, options: ['valid', bad] })).toThrow('q1.options[1]');
+    }
+    expect(() => read({ ...written, key_points: ['Check logs', ' check   LOGS '] })).toThrow('duplicates');
+    expect(() => read({ ...mcq, options: ['One', ' one '] })).toThrow('duplicates');
+  });
+
+  test('rejects ambiguous numeric values and invalid explanatory text', () => {
+    for (const answer of [null, false, '0', 0.5, -1]) {
+      expect(() => read({ ...mcq, answer })).toThrow('valid option index');
+    }
+    expect(() => read({ ...mcq, difficulty: true })).toThrow('difficulty');
+    expect(() => read({ ...mcq, explanation: { Reason: 'bad' } })).toThrow('q1.explanation');
+  });
+
+  test('requires explicit review flags and valid source links for questions and lessons', () => {
+    const lesson = { summary: 'Lesson', reviewed: false, source_url: sample.source_url };
+    for (const reviewed of ['false', 0, null, undefined]) {
+      expect(() => read({ ...written, reviewed })).toThrow('q1.reviewed');
+      expect(() => read(mcq, { ...lesson, reviewed })).toThrow('learn.reviewed');
+    }
+    for (const url of [undefined, {}, 'bad link', '/relative', 'javascript:test', 'https://', 'https://host/a b']) {
+      expect(() => read({ ...written, source_url: url })).toThrow('q1.source_url');
+      expect(() => read(mcq, { ...lesson, source_urls: [sample.source_url, url] })).toThrow('learn.source_urls[1]');
+    }
+    expect(read(mcq, lesson).learn?.sourceUrls).toEqual([sample.source_url]);
+    expect(read({ ...written, reviewed: true }).questions[0].reviewed).toBe(true);
+  });
+
   test('rejects an mcq whose answer index is out of range', () => {
     const dir = tmpCourse('concept: c.t\nquestions:\n  - {id: q, type: mcq, prompt: p, options: [a, b], answer: 5}\n');
     expect(() => loadCourses(dir)).toThrow(/valid option index/);
@@ -108,7 +173,7 @@ describe('content validation reports the file and field', () => {
     expect(() => loadCourses(dir)).toThrow(/not in curriculum/);
   });
   test('rejects duplicate question ids', () => {
-    const dir = tmpCourse('concept: c.t\nquestions:\n  - {id: q, type: free_text, prompt: p, key_points: [a]}\n  - {id: q, type: free_text, prompt: p2, key_points: [a]}\n');
+    const dir = tmpCourse('concept: c.t\nquestions:\n  - {id: q, type: free_text, prompt: p, reviewed: false, source_url: https://example.org/quiz, key_points: [a]}\n  - {id: q, type: free_text, prompt: p2, key_points: [a]}\n');
     expect(() => loadCourses(dir)).toThrow(/duplicate id/);
   });
 });

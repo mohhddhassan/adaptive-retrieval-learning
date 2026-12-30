@@ -15,7 +15,7 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 const lesson = { id: 'replication', title: 'Replication' };
 const section = { id: 'original', title: 'Original section', topics: [lesson] };
 const course = { id: 'demo', title: 'Demo' };
-const mcq = { id: 'q1', type: 'mcq', prompt: 'Pick A', options: ['A', 'B', 'C'], answer: 0 };
+const mcq = { id: 'q1', type: 'mcq', prompt: 'Pick A', reviewed: false, source_url: 'https://example.org/quiz', options: ['A', 'B', 'C'], answer: 0 };
 const other = { ...mcq, id: 'q2', prompt: 'Pick B', answer: 1 };
 
 function fixture(folder = 'demo', subject = course) {

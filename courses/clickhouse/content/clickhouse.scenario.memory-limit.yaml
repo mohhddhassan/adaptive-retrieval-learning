@@ -24,7 +24,7 @@ questions:
       diagnose it and protect everyone?
     key_points:
       - Look at peak memory per query in system.query_log and current usage with SHOW PROCESSLIST
-      - Identify which limit is hit: per query, per user (max_memory_usage_for_user) or the server limit
+      - "Identify which limit is hit: per query, per user (max_memory_usage_for_user) or the server limit"
       - Set limits for that user through user settings or a settings profile, for example ALTER USER ... SETTINGS
       - A lower max_threads reduces a query's memory use, and server-level limits protect the whole server
   - id: q3

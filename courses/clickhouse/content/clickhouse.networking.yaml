@@ -26,10 +26,10 @@ questions:
     source_url: https://clickhouse.com/docs/concepts/features/security/network-ports
     prompt: Which port is used for communication between ClickHouse servers, such as data exchange for replication?
     options:
-      - 9009
-      - 8123
-      - 9363
-      - 9004
+      - "9009"
+      - "8123"
+      - "9363"
+      - "9004"
     answer: 0
     explanation: Replicas commonly fetch data from peers over the inter-server HTTP listener on port 9009.
   - id: q2

@@ -23,10 +23,10 @@ questions:
       Write the upgrade plan you would give a customer for a three-replica production shard, including what to
       verify before and during.
     key_points:
-      - Before: configuration changes are in config.d, and the changelogs between the current and target versions are read for breaking changes
-      - Before: new features are tested on a separate server running the target version
-      - During: upgrade one replica at a time, wait for Keeper to show stability, then continue; never all replicas of a shard at once
-      - Afterwards: check the Keeper and ClickHouse logs, and upgrade Keeper separately only if needed
+      - "Before: configuration changes are in config.d, and the changelogs between the current and target versions are read for breaking changes"
+      - "Before: new features are tested on a separate server running the target version"
+      - "During: upgrade one replica at a time, wait for Keeper to show stability, then continue; never all replicas of a shard at once"
+      - "Afterwards: check the Keeper and ClickHouse logs, and upgrade Keeper separately only if needed"
   - id: q3
     type: application
     difficulty: 5

@@ -34,10 +34,38 @@ describe('free text', () => {
     }
   });
 
-  test('ignores out-of-range or repeated points and tolerates code fences', async () => {
-    const r = await gradeFreeText(free, 'answer', fake('```json\n{"covered":[1,1,9,0,"2"],"feedback":"x"}\n```'));
+  test('accepts fenced JSON and sorts valid one-based references', async () => {
+    const r = await gradeFreeText(free, 'answer', fake('```json\n{"covered":[2,1],"feedback":"x"}\n```'));
     if ('needsSelfGrade' in r) throw new Error('unexpected');
     expect(r.covered).toEqual([0, 1]);
+  });
+
+  test('an explicit empty list scores zero and a full list earns full credit', async () => {
+    expect(await gradeFreeText(free, 'some answer', fake('{"covered":[]}'))).toMatchObject({
+      gradedBy: 'ai', score: 0, missed: [0, 1, 2, 3],
+    });
+    expect(await gradeFreeText(free, 'some answer', fake('{"covered":[4,3,2,1]}'))).toMatchObject({
+      gradedBy: 'ai', score: 1, covered: [0, 1, 2, 3], missed: [],
+    });
+  });
+
+  test('malformed replies cannot silently award zero or partial credit', async () => {
+    const invalid = [
+      null, [], 'unknown', {}, { score: 1 }, { covered: null }, { covered: '1,2' },
+      { covered: [1, 1] }, { covered: [0] }, { covered: [1, 5] }, { covered: [2.5] },
+      { covered: [true] }, { covered: ['1'] }, { covered: [[1]] }, { covered: [null] },
+      { covered: [1], feedback: { text: 'unexpected' } },
+    ];
+    for (const value of invalid) {
+      const reply = JSON.stringify(value);
+      const result = await gradeFreeText(free, 'some answer', fake(reply));
+      expect(result, reply).toMatchObject({ needsSelfGrade: true, reason: 'error' });
+      expect(result).not.toHaveProperty('score');
+    }
+  });
+
+  test('a single character can be a complete written answer', async () => {
+    expect(await gradeFreeText(free, '0', null)).toEqual({ needsSelfGrade: true, reason: 'no_grader' });
   });
 
   test('falls back to self-grading when there is no LLM, or the LLM fails or returns junk', async () => {

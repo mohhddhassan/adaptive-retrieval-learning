@@ -80,4 +80,4 @@ jobs:
           curl -fsS --max-time 5 "$base/" | cmp - ../web/dist/index.html
 
       - name: Report course review progress
-        run: bun run review | tail -n 1 | tee -a "$GITHUB_STEP_SUMMARY"
+        run: bun run review | tail -n 2 | tee -a "$GITHUB_STEP_SUMMARY"

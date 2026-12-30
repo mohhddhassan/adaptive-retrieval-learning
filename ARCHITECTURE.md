@@ -33,6 +33,10 @@ Each progress row keeps its original `introduced_at` and `introduced_via` on rev
 
 Multiple choice is graded locally. Written answers use a list of key points. By default, learners compare their answers with those points and assign a score. An optional [provider adapter](server/src/llm.ts) can identify covered points and supply feedback. A learner can correct the latest AI grade for a concept and the engine recalculates the schedule.
 
+An AI grade must include a `covered` array of distinct, one-based integers within the list of key points. Feedback is optional and must be text if supplied. An empty array earns zero. If the response is malformed, the app asks the learner to self-grade. Until a valid grade arrives, the attempt, daily count, review schedule and entrance test position stay unchanged.
+
+The API accepts a zero-based choice index or an explicit `null` for "I don't know". Written responses require text. Self-grades and corrections use the numeric values `0`, `0.5` or `1`.
+
 The [SQLite schema](server/src/db.ts) groups the data by purpose.
 
 | Tables | Contents |
@@ -52,6 +56,8 @@ Start with [the ClickHouse® database curriculum](courses/clickhouse/curriculum.
 - Each topic without subtopics and each leaf subtopic defines one concept. Its permanent ID joins the course ID to the leaf ID. For example, `clickhouse` and `mergetree.storage` form `clickhouse.mergetree.storage`. Section IDs, parent topics, titles, filenames and positions do not enter the key.
 - A concept file under `content/` contains an optional lesson and a list of questions. Each question has a local ID, type, difficulty, prompt, review flag and source link.
 - Multiple choice uses `options` and a zero-based `answer`. The loader shuffles the options deterministically unless `shuffle: false` is set. Written and application questions use `key_points`.
+- Each option and grading point must be a nonempty string. Quote numeric labels such as `"9009"` and entries such as `"Before: check the logs"`. Duplicate checks ignore letter case and extra whitespace.
+- Set `reviewed` explicitly to the boolean `true` or `false` on each lesson and question. Use an absolute HTTP or HTTPS URL for each question's `source_url` and each entry in a lesson's `source_urls`. A lesson can also use one `source_url`.
 
 Use letters A-Z or a-z, digits, underscores and hyphens in course and question IDs. A leaf ID can also join several such keys with dots. Course IDs must be unique, leaf IDs must be unique within their course and local question IDs must be unique within their concept. Set `concept` in each content file to the full concept ID. Only one file may supply content for a concept.
 
@@ -63,7 +69,9 @@ ARL uses `data/learning.db` for the new curriculum. The previous default path `d
 
 ## Reviewing a concept
 
-Run `bun run review` to see outstanding drafts. Inspect a concept and compare its lesson, choices, explanations and grading criteria with the linked sources.
+Run `bun run review` to validate the content files and see outstanding drafts. The local report and CI summary count multiple-choice questions where the correct answer is longer than every alternative. This is a review prompt. It does not block CI or change a score.
+
+Inspect a concept and compare its lesson, choices, explanations and grading criteria with the linked sources. Validation checks URL syntax. Reviewers still need to confirm that each source supports the claim.
 
 ```sh
 bun run review show clickhouse.introduction

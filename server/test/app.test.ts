@@ -54,6 +54,24 @@ describe('read routes', () => {
 });
 
 describe('validation', () => {
+  test('invalid inputs cannot silently become choices, self-grades or corrections', async () => {
+    const questionId = 'clickhouse.introduction.q1';
+    const written = { questionId: 'clickhouse.scenario.memory-limit.q2', text: 'Inspect the logs' };
+    for (const choice of [undefined, '1', true, []]) {
+      expect((await post('/api/session/answer', { questionId, choice })).status).toBe(400);
+    }
+    for (const selfScore of [null, '1', false, -1, 0.9, 2]) {
+      expect((await post('/api/session/answer', { ...written, selfScore })).status).toBe(400);
+    }
+    expect((await post('/api/session/answer', { ...written, text: {} })).status).toBe(400);
+    expect(db.query('SELECT id FROM attempts').all()).toHaveLength(0);
+    const { body } = await post('/api/session/answer', { ...written, selfScore: 0.5 });
+    for (const score of ['1', null, false]) {
+      expect((await post(`/api/attempts/${body.attemptId}/override`, { score })).status).toBe(400);
+    }
+    expect(db.query('SELECT score FROM attempts').all()).toEqual([{ score: 0.5 }]);
+  });
+
   test('rejects malformed requests with 400s, not 500s', async () => {
     expect((await call('/api/session/next')).status).toBe(400);
     expect((await post('/api/session/answer', {})).status).toBe(400);
@@ -71,6 +89,29 @@ describe('validation', () => {
 });
 
 describe('a learning session over HTTP', () => {
+  test('unusable AI assessments leave both scenarios available for self-grading without consuming quota', async () => {
+    llmReply = '{"feedback":"missing the covered list"}';
+    const answer = (name: string) => ({ questionId: `clickhouse.scenario.${name}.q2`, text: 'My plan' });
+    for (const name of ['memory-limit', 'upgrade']) {
+      const { body } = await post('/api/session/answer', answer(name));
+      expect(body).toMatchObject({ needsSelfGrade: true, reason: 'error' });
+      expect(body.keyPoints).toHaveLength(4);
+      expect(body.keyPoints).not.toContain('[object Object]');
+    }
+    expect(db.query('SELECT id FROM attempts').all()).toHaveLength(0);
+    expect(db.query('SELECT * FROM concept_state').all()).toHaveLength(0);
+    const dashboard = async () => (await call('/api/courses/clickhouse/dashboard')).body.summary;
+    expect((await dashboard()).newToday).toBe(0);
+    const result = await post('/api/session/answer', { ...answer('upgrade'), selfScore: 1 });
+    expect(result.body).toMatchObject({ gradedBy: 'self', score: 1 });
+    expect((await dashboard()).newToday).toBe(1);
+    const before = db.query('SELECT * FROM concept_state').all();
+    llmReply = '{"covered":[1,5]}';
+    expect((await post('/api/session/answer', answer('upgrade'))).body.needsSelfGrade).toBe(true);
+    expect(db.query('SELECT * FROM concept_state').all()).toEqual(before);
+    expect(db.query('SELECT id FROM attempts').all()).toHaveLength(1);
+  });
+
   test('answer, schedule, override, and per-user isolation', async () => {
     const next = (await call('/api/session/next?course=clickhouse')).body;
     expect(next.kind).toBe('new');
@@ -132,6 +173,29 @@ describe('a learning session over HTTP', () => {
 });
 
 describe('entrance test over HTTP', () => {
+  test('an invalid AI reply leaves the same written placement question pending', async () => {
+    let step = (await post('/api/placement/start', { courseId: 'clickhouse', level: 'some' })).body;
+    const runId = step.runId;
+    while (!step.done && step.question.type === 'mcq') {
+      const questionId = step.question.id;
+      step = (await post('/api/placement/answer', { runId, questionId, choice: correct(questionId) })).body;
+    }
+    expect(step.done).toBe(false);
+    const answer = { runId, questionId: step.question.id, text: 'My explanation' };
+    const run = () => db.query('SELECT * FROM placement_runs WHERE id = ?').get(runId);
+    const before = run();
+    const attempts = db.query('SELECT id FROM attempts').all();
+    llmReply = '{"covered":[false]}';
+    const result = await post('/api/placement/answer', answer);
+    expect(result.body).toMatchObject({ needsSelfGrade: true, reason: 'error' });
+    expect(run()).toEqual(before);
+    expect(db.query('SELECT id FROM attempts').all()).toEqual(attempts);
+    const retry = await post('/api/placement/answer', { ...answer, selfScore: 0.5 });
+    expect(retry.status).toBe(200);
+    expect(run()).not.toEqual(before);
+    expect(db.query('SELECT id FROM attempts').all()).toHaveLength(attempts.length + 1);
+  });
+
   test('passing the introductory section makes the first storage lesson available', async () => {
     let step = (await post('/api/placement/start', { courseId: 'clickhouse', level: 'some' })).body;
     const runId = step.runId;

@@ -111,48 +111,102 @@ function fail(file: string, msg: string): never {
   throw new Error(`${file}: ${msg}`);
 }
 
-function parseQuestions(file: string, conceptId: string, raw: any[]): QuestionDef[] {
+function textField(file: string, field: string, value: unknown): string {
+  if (typeof value !== 'string' || !value.trim() || value.trim() === '[object Object]') {
+    const hint = value && typeof value === 'object' ? ' Quote YAML text containing a colon followed by a space.' : '';
+    fail(file, `${field} must be a non-empty string.${hint}`);
+  }
+  return value.trim();
+}
+
+function textList(file: string, field: string, values: unknown, minimum: number): string[] {
+  if (!Array.isArray(values) || values.length < minimum) {
+    fail(file, `${field} needs at least ${minimum} ${minimum === 1 ? 'entry' : 'entries'}`);
+  }
+  const seen = new Set<string>();
+  return values.map((value, i) => {
+    const label = `${field}[${i}]`;
+    const text = textField(file, label, value);
+    const key = text.replace(/\s+/g, ' ').toLowerCase();
+    if (seen.has(key)) fail(file, `${label} duplicates an earlier entry`);
+    seen.add(key);
+    return text;
+  });
+}
+
+function reviewFlag(file: string, field: string, value: unknown): boolean {
+  if (typeof value !== 'boolean') fail(file, `${field}.reviewed must be true or false`);
+  return value;
+}
+
+function sourceLink(file: string, field: string, value: unknown): string {
+  const url = textField(file, field, value);
+  if (!/^https?:\/\/[^/\s]+/i.test(url) || /[\s\\]/.test(url) || !URL.canParse(url)) {
+    fail(file, `${field} must be an absolute HTTP or HTTPS URL`);
+  }
+  return url;
+}
+
+function parseQuestions(file: string, conceptId: string, raw: any[], shuffle: boolean): QuestionDef[] {
+  if (!Array.isArray(raw)) fail(file, 'questions must be a list');
   const seen = new Set<string>();
   return raw.map((q, i) => {
     const where = `question #${i + 1}`;
-    const localId = q.id;
+    const localId = q?.id;
     if (!localId) fail(file, `${where} is missing "id"`);
     if (typeof localId !== 'string' || !KEY.test(localId)) fail(file, `${where}: invalid question id`);
     if (seen.has(localId)) fail(file, `${where}: duplicate id "${localId}"`);
     seen.add(localId);
     if (!QTYPES.includes(q.type)) fail(file, `${where} (${localId}): type must be one of ${QTYPES.join(', ')}`);
-    if (typeof q.prompt !== 'string' || !q.prompt.trim()) fail(file, `${where} (${localId}): missing prompt`);
-    const difficulty = Number(q.difficulty ?? 1);
+    const prompt = textField(file, `${localId}.prompt`, q.prompt);
+    const difficulty = q.difficulty === undefined ? 1 : q.difficulty;
     if (!Number.isInteger(difficulty) || difficulty < 1 || difficulty > 5) fail(file, `${localId}: difficulty must be 1-5`);
     let options: string[] | null = null;
     let answer: number | null = null;
     let keyPoints: string[] | null = null;
     if (q.type === 'mcq') {
-      if (!Array.isArray(q.options) || q.options.length < 2) fail(file, `${localId}: an mcq needs at least 2 options`);
-      const opts: string[] = q.options.map(String);
-      const idx = Number(q.answer);
+      const opts = textList(file, `${localId}.options`, q.options, 2);
+      const idx = q.answer;
       if (!Number.isInteger(idx) || idx < 0 || idx >= opts.length) fail(file, `${localId}: "answer" must be a valid option index`);
       options = opts;
       answer = idx;
-      if (q.shuffle !== false) ({ options, answer } = shuffleOptions(`${conceptId}.${localId}`, opts, idx));
+      if (shuffle && q.shuffle !== false) ({ options, answer } = shuffleOptions(`${conceptId}.${localId}`, opts, idx));
     } else {
-      if (!Array.isArray(q.key_points) || q.key_points.length === 0) fail(file, `${localId}: ${q.type} questions need key_points`);
-      keyPoints = q.key_points.map(String);
+      keyPoints = textList(file, `${localId}.key_points`, q.key_points, 1);
     }
     return {
       id: `${conceptId}.${localId}`,
       conceptId,
       type: q.type as QType,
       difficulty,
-      prompt: q.prompt.trim(),
+      prompt,
       options,
       answer,
       keyPoints,
-      explanation: q.explanation ? String(q.explanation).trim() : null,
-      sourceUrl: q.source_url ? String(q.source_url) : null,
-      reviewed: q.reviewed === true,
+      explanation: q.explanation === undefined ? null : textField(file, `${localId}.explanation`, q.explanation),
+      sourceUrl: sourceLink(file, `${localId}.source_url`, q.source_url),
+      reviewed: reviewFlag(file, localId, q.reviewed),
     };
   });
+}
+
+/** Use the same checks when studying and reviewing. Reviewers see the original option order. */
+export function parseContent(file: string, doc: any, shuffle = false) {
+  const concept = textField(file, 'concept', doc?.concept);
+  let learn: ConceptDef['learn'] = null;
+  if (doc.learn !== undefined) {
+    const lesson = doc.learn;
+    const summary = textField(file, 'learn.summary', lesson?.summary);
+    const urls = lesson.source_urls === undefined ? [lesson.source_url] : lesson.source_urls;
+    if (!Array.isArray(urls) || !urls.length) fail(file, 'learn.source_urls must contain at least one URL');
+    learn = {
+      summary,
+      sourceUrls: urls.map((url, i) => sourceLink(file, `learn.source_urls[${i}]`, url)),
+      reviewed: reviewFlag(file, 'learn', lesson.reviewed),
+    };
+  }
+  const questions = parseQuestions(file, concept, doc.questions === undefined ? [] : doc.questions, shuffle);
+  return { concept, learn, questions };
 }
 
 export function loadCourses(dir: string): CourseDef[] {
@@ -175,16 +229,13 @@ export function loadCourses(dir: string): CourseDef[] {
       for (const f of readdirSync(contentDir).filter((n) => n.endsWith('.yaml')).sort()) {
         const file = path.join(contentDir, f);
         const c = parse(readFileSync(file, 'utf8'));
-        const concept = byId.get(String(c?.concept));
-        if (!concept) fail(file, `concept "${c?.concept}" is not in curriculum.yaml`);
+        const content = parseContent(file, c, true);
+        const concept = byId.get(content.concept);
+        if (!concept) fail(file, `concept "${content.concept}" is not in curriculum.yaml`);
         if (loaded.has(concept.id)) fail(file, `duplicate content for "${concept.id}"`);
         loaded.add(concept.id);
-        if (c.learn) {
-          if (typeof c.learn.summary !== 'string' || !c.learn.summary.trim()) fail(file, 'learn.summary is empty');
-          const urls = c.learn.source_urls ?? (c.learn.source_url ? [c.learn.source_url] : []);
-          concept.learn = { summary: c.learn.summary.trim(), sourceUrls: urls.map(String), reviewed: c.learn.reviewed === true };
-        }
-        concept.questions = parseQuestions(file, concept.id, c.questions ?? []);
+        concept.learn = content.learn;
+        concept.questions = content.questions;
       }
     }
     courses.push({ id: doc.course.id, title: doc.course.title, concepts });

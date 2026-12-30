@@ -291,14 +291,18 @@ export class Engine {
   private async grade(q: QuestionRow, body: AnswerBody): Promise<FreeTextOutcome> {
     const g = gradable(q);
     if (q.type === 'mcq') {
-      const choice = body.choice === undefined || body.choice === null ? null : Number(body.choice);
-      if (choice !== null && (!Number.isInteger(choice) || choice < 0 || choice >= (g.options?.length ?? 0))) {
+      const choice = body.choice;
+      if (choice !== null && (choice === undefined || !Number.isInteger(choice) || choice < 0 || choice >= (g.options?.length ?? 0))) {
         throw new HttpError(400, 'Invalid choice');
       }
       return gradeMcq(g, choice);
     }
-    if (typeof body.selfScore === 'number') return gradeSelf(g, body.selfScore);
-    const out = await gradeFreeText(g, String(body.text ?? ''), this.opts.llm);
+    if (typeof body.text !== 'string') throw new HttpError(400, 'Written answers require text');
+    if (body.selfScore !== undefined) {
+      if (![0, 0.5, 1].includes(body.selfScore)) throw new HttpError(400, 'selfScore must be 0, 0.5 or 1');
+      return gradeSelf(g, body.selfScore);
+    }
+    const out = await gradeFreeText(g, body.text, this.opts.llm);
     if ('needsSelfGrade' in out) {
       if (out.reason === 'error') this.graderError = out.detail ?? 'Unknown error';
     } else if (out.gradedBy === 'ai') this.graderError = null;

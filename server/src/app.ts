@@ -29,7 +29,7 @@ export function createApp(engine: Engine, webDist?: string) {
     return engine.nextItem(course, uid(req), req.query.concept ? String(req.query.concept) : undefined);
   }));
   app.post('/api/session/answer', h((req) => engine.answer(uid(req), req.body ?? {})));
-  app.post('/api/attempts/:id/override', h((req) => engine.overrideAttempt(uid(req), Number(req.params.id), Number(req.body?.score))));
+  app.post('/api/attempts/:id/override', h((req) => engine.overrideAttempt(uid(req), Number(req.params.id), req.body?.score)));
 
   if (webDist && existsSync(path.join(webDist, 'index.html'))) {
     app.use(express.static(webDist));
