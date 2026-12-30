@@ -92,9 +92,9 @@ describe('the app against a real server', () => {
     const radios = await screen.findAllByRole('radio');
     expect(radios.length).toBe(5); // four options plus "I don't know"
     expect(screen.getByRole('button', { name: 'Check answer' })).toBeDisabled();
-    await user.click(radios[0]);
+    await user.click(screen.getByRole('radio', { name: 'Column-oriented storage for analytical workloads' }));
     await user.click(screen.getByRole('button', { name: 'Check answer' }));
-    expect(await screen.findByText(/Correct$|Not quite$/)).toBeInTheDocument();
+    expect(await screen.findByText('Correct')).toBeInTheDocument();
     expect(screen.getByText(/You'll see this concept again/)).toBeInTheDocument();
     expect(screen.getByText(/Correct answer/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Next' }));

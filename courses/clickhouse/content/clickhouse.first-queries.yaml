@@ -2,24 +2,29 @@
 concept: clickhouse.first-queries
 learn:
   source_urls:
-    - https://clickhouse.com/docs/get-started/setup/self-managed/quick-install
     - https://clickhouse.com/docs/get-started/quickstarts/creating-tables
     - https://clickhouse.com/docs/concepts/features/security/network-ports
+    - https://clickhouse.com/docs/concepts/best-practices/selecting-an-insert-strategy
   reviewed: false
   summary: |
-    Connect to a local server with clickhouse-client and run SELECT 1 to check the connection. The
-    native client normally uses port 9000. An HTTP client usually connects to port 8123. Check the
-    protocol, listening address and firewall if one works and the other fails. Override port settings
-    from config.xml in a file under config.d.
+    Connect with clickhouse-client and try SELECT 1. On a self-managed server, the standard non-TLS
+    ports are 9000 for native TCP and 8123 for HTTP. With TLS enabled, the usual ports are 9440 for
+    native TCP and 8443 for HTTPS. Port 9009 normally carries data between servers.
 
-    To count parcel scans by depot, first run CREATE DATABASE lab. Then create a table with CREATE TABLE
-    lab.scans (depot UInt16, scan_time DateTime) ENGINE = MergeTree ORDER BY (depot, scan_time). ENGINE
-    selects how ClickHouse stores the rows. ORDER BY puts scans from the same depot next to one another
-    within each part.
+    If a connection fails, match the driver's protocol and TLS mode to the server's actual port.
+    Check the listening address and whether the firewall allows traffic from the client. For a
+    standard package installation, put server port overrides in a file under config.d.
 
-    Run INSERT INTO lab.scans VALUES (7, now()), (7, now()), (8, now()). Then try SELECT depot, count()
-    FROM lab.scans GROUP BY depot. On a new table, depot 7 has two scans and depot 8 has one. In a real
-    feed, batch small writes to reduce the number of parts.
+    To count parcels, run CREATE DATABASE lab. Then run CREATE TABLE lab.scans (depot UInt16,
+    scan_time DateTime) ENGINE = MergeTree() ORDER BY (depot, scan_time).
+
+    ENGINE selects how the table stores data. ORDER BY sorts rows within each data part. MergeTree
+    uses this sorting key as the primary key unless you specify one separately. PARTITION BY can
+    split data into groups such as months.
+
+    Run INSERT INTO lab.scans VALUES (7, now()), (7, now()), (8, now()). Then run SELECT depot,
+    count() FROM lab.scans GROUP BY depot. On a fresh table, expect two scans for depot 7 and one
+    for depot 8. Batching small synchronous writes can produce fewer parts and reduce merge work.
 questions:
   - id: q1
     type: mcq
@@ -28,45 +33,59 @@ questions:
     source_url: https://clickhouse.com/docs/get-started/quickstarts/creating-tables
     prompt: Which clause explicitly selects MergeTree when creating a table?
     options:
+      - ORDER BY
+      - PARTITION BY
       - ENGINE
-      - PARTITION OF
-      - TABLESPACE
-      - CLUSTERED INDEX
-    answer: 0
-    explanation: ENGINE = MergeTree selects the storage engine explicitly. A server can also supply a default engine.
+      - PRIMARY KEY
+    answer: 2
+    explanation: >-
+      ENGINE = MergeTree() selects the table engine. ORDER BY defines the sorting key,
+      PARTITION BY groups data into partitions and PRIMARY KEY defines the primary index key.
   - id: q2
     type: mcq
     difficulty: 2
     reviewed: false
     source_url: https://clickhouse.com/docs/concepts/features/security/network-ports
-    prompt: Which default ports do the native protocol (clickhouse-client) and the HTTP interface use?
+    prompt: >-
+      On a self-managed ClickHouse server using standard non-TLS port settings, which ports are
+      used for native TCP and HTTP connections respectively?
     options:
-      - 9000 for native, 8123 for HTTP
-      - 8123 for native, 9000 for HTTP
-      - 9009 for native, 8443 for HTTP
-      - 2181 for native, 9181 for HTTP
-    answer: 0
-    explanation: 9000 is the native (TCP) protocol port and 8123 the HTTP port; 9009 is for inter-server communication.
+      - 9440 and 8443
+      - 9000 and 8123
+      - 8123 and 9000
+      - 9009 and 8123
+    answer: 1
+    explanation: >-
+      Native TCP normally uses 9000 and HTTP uses 8123. The corresponding TLS ports are 9440
+      and 8443. Port 9009 normally handles inter-server data transfers. Check for local overrides.
   - id: q3
     type: free_text
     difficulty: 3
     reviewed: false
     source_url: https://clickhouse.com/docs/get-started/quickstarts/creating-tables
-    prompt: You have just installed ClickHouse. Describe how you would create a database and a first table, load some rows and query them, and what to keep in mind about inserts.
+    prompt: >-
+      You are connected to a new ClickHouse server. Create a database called lab and a MergeTree
+      table called scans containing a depot ID and scan timestamp. Describe how you would insert
+      multiple records, count scans per depot and explain why batching inserts is useful.
+      You may use SQL or describe the steps.
     key_points:
-      - Connect with clickhouse-client and create a database with CREATE DATABASE
-      - Create the table with an ENGINE clause, normally MergeTree, with an ORDER BY or PRIMARY KEY
-      - Load rows with INSERT INTO and check them with a normal SELECT
-      - Batch small inserts to reduce the number of new data parts and the work needed to merge them
+      - Creates the lab database with CREATE DATABASE or describes that step
+      - Defines scans in lab using MergeTree, suitable depot and timestamp types and a valid sorting key
+      - Inserts multiple scans into the table in one request or describes an equivalent batch load
+      - Groups scans by depot and counts the rows in each group, for example with count() or count(*)
+      - Explains that batching small synchronous inserts can reduce the number of parts and background merge work
   - id: q4
     type: application
     difficulty: 3
     reviewed: false
     source_url: https://clickhouse.com/docs/concepts/features/security/network-ports
     prompt: >-
-      A new analyst can reach ClickHouse over HTTP from a notebook, but their native driver cannot connect.
-      What would you check first, and where would you change a port if you had to?
+      An analyst successfully connects to a self-managed ClickHouse server using HTTP on port 8123.
+      Their native TCP driver is also configured to connect to port 8123 and fails. The server uses
+      standard non-TLS ports. What is the likely cause, how would you fix it, and what would you
+      check if the connection still failed?
     key_points:
-      - The native protocol uses port 9000 by default and HTTP uses 8123, so the driver and the notebook use different ports
-      - Check which interface and port the driver is configured for, and whether that port is reachable (firewall, listen address)
-      - Ports are set in config.xml; customise them with a file in config.d rather than editing config.xml
+      - Identifies that the native driver is trying to speak the native protocol to an HTTP endpoint
+      - Points the native driver at port 9000 for this server
+      - Checks that the native listener is reachable from the client, including its listening address or firewall rules
+      - Confirms that the active server port and TLS settings match the client configuration

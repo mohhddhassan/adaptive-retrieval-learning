@@ -3,78 +3,91 @@ concept: clickhouse.introduction
 learn:
   source_urls:
     - https://clickhouse.com/docs/get-started/about/intro
+    - https://clickhouse.com/docs/get-started/migrate/postgres/overview
   reviewed: false
   summary: |
-    A shop records one order at a time. At the end of the month, the team wants to compare sales across
-    every region. Finding a single order and adding up millions of orders are different jobs.
+    At checkout, a shop records an order and updates stock. This is online transaction processing
+    (OLTP). A row store such as PostgreSQL keeps the fields of each order together, which suits
+    looking up a complete order by ID.
 
-    ClickHouse is a column-oriented SQL database for online analytical processing (OLAP). A sales report
-    can read the region and amount columns while skipping shipping addresses and customer notes. Reading
-    fewer bytes can help a dashboard summarise millions of orders in under a second.
+    ClickHouse is a column-oriented SQL database for online analytical processing (OLAP). A report
+    that sums paid sales by region scans many orders but needs only status, amount and region.
 
-    Fetching one complete order from a column store means putting its fields back together. A row
-    store keeps those fields together, which helps with individual transactions. Many shops keep a
-    row store for checkout and send a copy of the orders to ClickHouse for reporting.
+    Grouping values by column lets the scan skip unrelated fields such as shipping addresses. That
+    saves data reads. Fetching a whole order can take more work because its fields must be gathered
+    from separate columns.
+
+    The shop can keep checkout in PostgreSQL and run reports in ClickHouse. It can copy changes in
+    batches or use change data capture (CDC) to send committed changes as they happen.
 questions:
   - id: q1
     type: mcq
     difficulty: 1
     reviewed: false
     source_url: https://clickhouse.com/docs/get-started/about/intro
-    prompt: What kind of database management system is ClickHouse?
+    prompt: Which combination best describes ClickHouse's storage orientation and primary workload?
     options:
-      - A row-oriented system designed for transactional (OLTP) workloads
-      - A column-oriented SQL system designed for analytical (OLAP) workloads
-      - A document store designed for schemaless JSON
-      - An in-memory key-value store
+      - Row-oriented storage for analytical workloads
+      - Column-oriented storage for analytical workloads
+      - Column-oriented storage for transactional workloads
+      - Row-oriented storage for transactional workloads
     answer: 1
-    explanation: An OLAP query might total a year of sales by region. Column storage lets it read just the fields used in that calculation.
+    explanation: ClickHouse groups values by column. This suits analytical queries such as summing a year of sales by region.
   - id: q2
     type: mcq
     difficulty: 2
     reviewed: false
     source_url: https://clickhouse.com/docs/get-started/about/intro
-    prompt: Why does column-oriented storage speed up a query that filters and aggregates a few columns of a wide table?
+    prompt: >-
+      An orders table contains 80 columns. A report needs only region, amount and status.
+      Which benefit comes directly from column-oriented storage, even when every row must be examined?
     options:
-      - It reads only the columns the query needs instead of whole rows
-      - It keeps the entire table cached in memory at all times
-      - It rewrites the query into stored procedures
-      - It builds a separate index for every individual row
-    answer: 0
-    explanation: Each column's values are stored together, so columns the query does not touch are never read from disk.
+      - It skips entire data ranges using the sorting key
+      - It retrieves previously calculated totals from a cache
+      - It can avoid reading the 77 unused columns
+      - It reads precomputed results from a materialized view
+    answer: 2
+    explanation: >-
+      A scan can read the three relevant columns across all rows. Skipping ranges, reusing a cached
+      result and reading precomputed totals each involve a separate optimisation.
   - id: q3
     type: free_text
     difficulty: 2
     reviewed: false
     source_url: https://clickhouse.com/docs/get-started/about/intro
-    prompt: Explain the difference between row-oriented and column-oriented storage, and why ClickHouse uses the column-oriented approach.
+    prompt: >-
+      How do row-oriented and column-oriented databases organise data? Explain why column-oriented
+      storage suits analytical queries and describe one trade-off when retrieving a complete individual row.
     key_points:
-      - Row-oriented storage keeps the values of one row together, while column-oriented storage keeps the values of each column together, one after another
-      - A column-oriented query reads only the columns it references, which reduces disk I/O
-      - Filters and aggregations over a few columns of a large table become much faster, which suits analytics
-      - The trade-off is that reconstructing a single full row is harder
+      - A row store groups the fields of each record together
+      - A column store groups values of the same column across records
+      - A report using a few columns can skip unrelated fields and reduce the amount of data read
+      - Retrieving a complete row can require extra work to gather values from separate columns
   - id: q4
     type: free_text
     difficulty: 3
     reviewed: false
     source_url: https://clickhouse.com/docs/get-started/about/intro
-    prompt: What does OLAP mean, and what kind of queries is ClickHouse built to run?
+    prompt: >-
+      What does OLAP stand for? Give an example of an analytical query on an orders table and
+      explain how it differs from retrieving a single order by its ID.
     key_points:
       - OLAP stands for online analytical processing
-      - The queries involve complex calculations such as aggregations, string processing or arithmetic
-      - They run over very large datasets
-      - In many use cases they are expected to return results in under a second (real-time analytics)
+      - Analytical queries combine or compare information across many records to answer a broader question
+      - Gives a valid orders analysis in words or SQL, such as daily order counts or revenue by region
+      - An ID lookup retrieves a specific order instead of summarising many orders
   - id: q5
     type: application
     difficulty: 4
     reviewed: false
-    source_url: https://clickhouse.com/docs/get-started/about/intro
+    source_url: https://clickhouse.com/docs/get-started/migrate/postgres/overview
     prompt: >-
-      A prospect runs an online shop on a row-oriented transactional database. Their analytics dashboards, which
-      aggregate a few columns over billions of order lines, are getting slower. They ask whether ClickHouse could
-      replace the transactional database entirely. How do you position it?
+      An online store uses PostgreSQL to create orders, update payments and manage inventory.
+      Its dashboard calculates daily revenue and product trends across billions of order records.
+      Would you move both workloads to ClickHouse? Explain where each should run, why and how the
+      dashboard would get updated data.
     key_points:
-      - ClickHouse is column-oriented and built for analytical (OLAP) queries such as aggregations over very large datasets
-      - Reading only the needed columns makes the dashboard-style queries fast
-      - Rebuilding single full rows is harder, so it is a better fit for analytics than for transactional workloads
-      - A common approach is to keep the transactional database for the application and use ClickHouse for the analytics
+      - Distinguishes transactional order, payment and stock changes from analytical reporting
+      - Uses ClickHouse for reports because column scans can aggregate selected fields over many records
+      - Keeps transactions in PostgreSQL to support consistent changes to individual orders, payments or inventory
+      - Describes copying relevant changes into ClickHouse, for example periodically or as changes occur

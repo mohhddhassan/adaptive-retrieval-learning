@@ -63,7 +63,7 @@ describe('review helpers', () => {
     const text = formatConcept(sample);
     expect(text).toContain('LEARN STEP');
     expect(text).toContain('source: https://clickhouse.com/docs/');
-    expect(text).toContain('* A column-oriented SQL system');
+    expect(text).toContain('* Column-oriented storage for analytical workloads');
     expect(text).toContain('key points a good answer covers:');
   });
 

@@ -14,6 +14,36 @@ describe('the bundled ClickHouse course', () => {
     expect(course.concepts.filter((c) => c.questions.length === 0).map((c) => c.id)).toEqual([]);
   });
 
+  test('fundamentals keeps its four answer keys after option shuffling', () => {
+    const questions = core.filter((c) => c.sessionId === 'fundamentals').flatMap((c) => c.questions);
+    const keys = Object.fromEntries(questions.filter((q) => q.type === 'mcq')
+      .map((q) => [q.id, q.options![q.answer!]]));
+    expect(keys).toEqual({
+      'clickhouse.introduction.q1': 'Column-oriented storage for analytical workloads',
+      'clickhouse.introduction.q2': 'It can avoid reading the 77 unused columns',
+      'clickhouse.first-queries.q1': 'ENGINE',
+      'clickhouse.first-queries.q2': '9000 and 8123',
+    });
+  });
+
+  test('fundamentals grades the requested skills without requiring a latency target', () => {
+    const questions = core.filter((c) => c.sessionId === 'fundamentals').flatMap((c) => c.questions);
+    const points = (id: string) => questions.find((q) => q.id === 'clickhouse.' + id)!.keyPoints!;
+    expect(questions).toHaveLength(9);
+    expect(points('introduction.q3')).toHaveLength(4);
+    expect(points('introduction.q4')).toHaveLength(4);
+    expect(points('introduction.q4').join(' ')).not.toMatch(/second|latency/i);
+    expect(points('introduction.q5')).toHaveLength(4);
+    const setup = points('first-queries.q3');
+    expect(setup).toHaveLength(5);
+    expect(setup.some((point) => /count/i.test(point))).toBe(true);
+    expect(setup.some((point) => /batch/i.test(point))).toBe(true);
+    const driver = points('first-queries.q4');
+    expect(driver).toHaveLength(4);
+    expect(driver.join(' ')).toContain('9000');
+    expect(driver.join(' ')).not.toContain('config.d');
+  });
+
   test('every core concept has a learn step with a source, and at least 3 questions', () => {
     for (const c of core) {
       expect(c.learn, c.id).not.toBeNull();
