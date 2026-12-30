@@ -10,6 +10,7 @@
 
 <p align="center">
   <img src="docs/stack.svg" alt="Built with Bun, React, TypeScript and SQLite. App code licensed under MIT.">
+  <a href="https://github.com/mohhddhassan/adaptive-retrieval-learning/actions/workflows/ci.yml"><img src="https://github.com/mohhddhassan/adaptive-retrieval-learning/actions/workflows/ci.yml/badge.svg?branch=main" height="22" alt="CI status on main"></a>
 </p>
 
 Answer the first question in the [ClickHouse® database course](courses/clickhouse/curriculum.yaml) correctly and ARL brings that concept back in **three days**. Choose **I don't know** and it comes back in **ten minutes**.
@@ -68,6 +69,8 @@ Run `bun run dev:server` and `bun run dev:web` in separate terminals, then open 
 | `bun run test:all` | Run server and web tests |
 | `bun run typecheck` | Check both TypeScript projects |
 | `bun run review` | List course material awaiting review |
+
+On pushes and pull requests to `main`, [GitHub Actions](.github/workflows/ci.yml) checks types, runs both test suites, builds the web app and verifies the API and home page.
 
 See [Architecture](ARCHITECTURE.md) for the scheduler, data model and content review process.
 
