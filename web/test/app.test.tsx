@@ -23,7 +23,7 @@ describe('the app against a real server', () => {
     const user = userEvent.setup();
     render(<App />);
     await user.click(await screen.findByRole('button', { name: "Start today's session" }));
-    expect(await screen.findByRole('heading', { name: 'What is ClickHouse' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Understanding analytical databases and ClickHouse' })).toBeInTheDocument();
     const home = screen.getByRole('button', { name: 'ARL home' });
     expect(within(home).getByRole('img', { name: 'ARL' })).toHaveAttribute('src');
     await user.click(home);
@@ -48,7 +48,7 @@ describe('the app against a real server', () => {
       expect(link).toHaveAttribute('href', href);
     }
     await user.click(await screen.findByRole('button', { name: "Start today's session" }));
-    await screen.findByRole('heading', { name: 'What is ClickHouse' });
+    await screen.findByRole('heading', { name: 'Understanding analytical databases and ClickHouse' });
     expect(screen.getByRole('contentinfo')).toHaveTextContent('ClickHouse is a registered trademark');
   });
 
@@ -73,7 +73,7 @@ describe('the app against a real server', () => {
     expect(screen.getByText(/1 new concept ready/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: "Start today's session" })).toBeEnabled();
     expect(screen.getByText(/not reviewed yet/)).toBeInTheDocument();
-    for (const name of ['Storage Fundamentals', 'Clusters & Replication', 'Resource Management & Debugging', 'Administration', 'Practical Scenarios']) {
+    for (const name of ['Database Fundamentals', 'Data Storage and Lifecycle', 'Distributed Architecture', 'Performance and Troubleshooting', 'Operations and Reliability', 'Practical Scenarios']) {
       expect(screen.getByRole('heading', { name })).toBeInTheDocument();
     }
     expect(screen.getAllByText('Unlocks once every concept above is in review').length).toBeGreaterThan(0);
@@ -85,8 +85,8 @@ describe('the app against a real server', () => {
     const user = userEvent.setup();
     render(<App />);
     await user.click(await screen.findByRole('button', { name: "Start today's session" }));
-    expect(await screen.findByRole('heading', { name: 'What is ClickHouse' })).toBeInTheDocument();
-    expect(screen.getByText(/column-oriented SQL database management system/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Understanding analytical databases and ClickHouse' })).toBeInTheDocument();
+    expect(screen.getByText(/column-oriented SQL database for online analytical processing/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /get-started\/about\/intro/ })).toHaveAttribute('href', expect.stringContaining('clickhouse.com/docs'));
     await user.click(screen.getByRole('button', { name: 'Start the question' }));
     const radios = await screen.findAllByRole('radio');
@@ -98,7 +98,7 @@ describe('the app against a real server', () => {
     expect(screen.getByText(/You'll see this concept again/)).toBeInTheDocument();
     expect(screen.getByText(/Correct answer/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    expect(await screen.findByRole('heading', { name: 'Getting to know ClickHouse' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Connecting to ClickHouse and running your first queries' })).toBeInTheDocument();
   });
 
   test('"I don\'t know" is accepted and explained kindly', async () => {
@@ -143,9 +143,9 @@ describe('the app against a real server', () => {
   test('"Study anyway" opens a locked scenario directly, with no learn step', async () => {
     const user = userEvent.setup();
     render(<App />);
-    const row = (await screen.findByText('Scenario: ingest is creating too many parts')).closest('li')!;
+    const row = (await screen.findByText('Diagnosing excessive part creation')).closest('li')!;
     await user.click(within(row).getByRole('button', { name: 'Study anyway' }));
-    expect(await screen.findByText(/Scenario: ingest is creating too many parts/)).toBeInTheDocument();
+    expect(await screen.findByText(/Diagnosing excessive part creation/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Start the question' })).not.toBeInTheDocument();
     expect(await screen.findByText('Multiple choice')).toBeInTheDocument();
   });

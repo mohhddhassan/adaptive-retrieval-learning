@@ -7,9 +7,9 @@ export const courseCredits = new Map([
         <details>
           <summary>Course sources and credits</summary>
           <p>
-            Lessons and questions draw on the <a href="https://clickhouse.com/docs" target="_blank" rel="noreferrer">ClickHouse documentation</a>.
+            Lessons and questions draw on the <a href="https://clickhouse.com/docs" target="_blank" rel="noreferrer">ClickHouse documentation</a> by ClickHouse, Inc. and its contributors.
             Adaptations use <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">CC BY-NC-SA 4.0</a>.
-            The first four sections follow <a href="https://altinity.com/clickhouse-training/" target="_blank" rel="noreferrer">Altinity's training outline</a>.
+            An earlier syllabus drew on <a href="https://altinity.com/clickhouse-training/" target="_blank" rel="noreferrer">Altinity's training outline</a>.
           </p>
         </details>
         <p>ARL is independent. Neither ClickHouse, Inc. nor Altinity sponsors or endorses this course.</p>

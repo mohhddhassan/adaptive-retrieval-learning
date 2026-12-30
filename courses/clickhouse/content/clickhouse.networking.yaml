@@ -1,0 +1,84 @@
+# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
+concept: clickhouse.networking
+learn:
+  source_urls:
+    - https://clickhouse.com/docs/concepts/features/security/network-ports
+    - https://clickhouse.com/docs/engines/table-engines/mergetree-family/replication
+  reviewed: false
+  summary: |
+    A dashboard works in a browser, yet a native client cannot connect. First check which protocol each
+    uses. Typical HTTP and HTTPS ports are 8123 and 8443. Native clients normally use 9000 or 9440 with
+    TLS. Check the active configuration before assuming a listener is enabled. Keep local overrides in
+    config.d.
+
+    Replication adds a separate path between servers, commonly on port 9009. A distributed insert may
+    wait on the initiating node before travelling to another shard. A working HTTP request alone tells
+    you little about those connections.
+
+    For Keeper, distinguish client requests on 9181 from Raft traffic between members on 9234. ZooKeeper
+    commonly uses 2181 for clients. Other configurable listeners include MySQL compatibility on 9004,
+    PostgreSQL compatibility on 9005 and Prometheus metrics on 9363.
+questions:
+  - id: q1
+    type: mcq
+    difficulty: 1
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/features/security/network-ports
+    prompt: Which port is used for communication between ClickHouse servers, such as data exchange for replication?
+    options:
+      - 9009
+      - 8123
+      - 9363
+      - 9004
+    answer: 0
+    explanation: Replicas commonly fetch data from peers over the inter-server HTTP listener on port 9009.
+  - id: q2
+    type: mcq
+    difficulty: 2
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/features/security/network-ports
+    prompt: Which ports does ClickHouse Keeper recommend for clients and for Raft?
+    options:
+      - 9181 for clients and 9234 for Raft
+      - 2181 for clients and 9000 for Raft
+      - 9000 for clients and 9009 for Raft
+      - 8123 for clients and 9181 for Raft
+    answer: 0
+    explanation: 9181 is the recommended Keeper client port and 9234 the recommended Raft port.
+  - id: q3
+    type: mcq
+    difficulty: 2
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/features/security/network-ports
+    prompt: How do you change one of the default ports without touching the main config file?
+    options:
+      - Add a file to config.d with the new value
+      - Edit system.settings
+      - Restart with a new Keeper path
+      - Use ALTER TABLE
+    answer: 0
+    explanation: Defaults live in config.xml; customise them in files under config.d.
+  - id: q4
+    type: free_text
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/features/security/network-ports
+    prompt: List the ports you would open between the nodes of a replicated cluster with a Keeper ensemble, and what each is for.
+    key_points:
+      - 9000 for the native protocol, also used between servers for distributed queries
+      - 9009 for inter-server data exchange and replication
+      - 9181 for clients to reach Keeper
+      - 9234 for Raft traffic between Keeper nodes
+  - id: q5
+    type: application
+    difficulty: 4
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/features/security/network-ports
+    prompt: >-
+      A new replica was added but its tables stay empty and keep showing errors. The security team has just
+      tightened the firewall. Which connections do you verify?
+    key_points:
+      - Replicas must reach each other on the inter-server port 9009 to fetch data
+      - The server must reach Keeper on its client port (9181 by default for ClickHouse Keeper)
+      - Keeper nodes must reach each other on the Raft port 9234
+      - Check system.replicas for the exception and confirm the ports from the configuration rather than assuming the defaults

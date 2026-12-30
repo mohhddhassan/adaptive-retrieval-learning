@@ -1,0 +1,98 @@
+# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
+concept: clickhouse.mergetree.merges
+learn:
+  source_urls:
+    - https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replacingmergetree
+    - https://clickhouse.com/docs/concepts/core-concepts/merges
+  reviewed: false
+  summary: |
+    A parcel scanner sends a batch every minute. Without maintenance, a report would have to open
+    hundreds of small parts for a single day. Background workers combine parts from the same partition,
+    keeping rows in sort order as they write the new part.
+
+    A worker reads compressed data, merges the sorted streams, rebuilds the sparse index and writes
+    compressed output. Once the replacement is ready, the old parts become inactive. The
+    old_parts_lifetime setting gives them a grace period before cleanup, so disk usage can rise during a
+    merge.
+
+    In system.parts, level 0 identifies a part that has yet to be merged. The output level is one above
+    the highest input level. ReplacingMergeTree can collapse rows with the same sorting key,
+    SummingMergeTree can add numeric values, and AggregatingMergeTree can combine aggregate states. The
+    effect applies to the parts participating in that merge.
+questions:
+  - id: q1
+    type: mcq
+    difficulty: 1
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/core-concepts/merges
+    prompt: Why does ClickHouse merge parts in the background?
+    options:
+      - To keep the number of parts per table under control by combining small parts into larger ones
+      - To create backups of every part on another disk
+      - To replicate data to the other nodes of the cluster
+      - To delete rows that have not been queried recently
+    answer: 0
+    explanation: Merges combine smaller parts into larger ones, which also lets inserts stay lightweight.
+  - id: q2
+    type: mcq
+    difficulty: 2
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/core-concepts/merges
+    prompt: A part shows merge level 0 in system.parts. What does that mean?
+    options:
+      - It is new and has not been merged yet
+      - It contains no rows
+      - It has already been merged into a larger part and is inactive
+      - It is stored on the slowest disk
+    answer: 0
+    explanation: The level increases by one with every merge, so level 0 is a freshly inserted part.
+  - id: q3
+    type: mcq
+    difficulty: 2
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/core-concepts/merges
+    prompt: What happens to the source parts after a merge has produced a larger part?
+    options:
+      - They are marked inactive and deleted after a configurable time
+      - They are deleted immediately, before the new part is written
+      - They stay active forever as a backup
+      - They are moved to a replica
+    answer: 0
+    explanation: Merged-away parts become inactive and are removed after old_parts_lifetime, 8 minutes by default.
+  - id: q4
+    type: mcq
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/core-concepts/merges
+    prompt: In a ReplacingMergeTree table, what happens to rows with the same sorting key during a merge?
+    options:
+      - One row survives for each sorting key in the merged parts
+      - Their numeric columns are summed into one row
+      - All versions are kept and flagged as duplicates
+      - The oldest version is kept and newer ones are dropped
+    answer: 0
+    explanation: With a version column, the highest version wins. Otherwise the last row in the merge selection wins. Other parts may still contain duplicates.
+  - id: q5
+    type: free_text
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/core-concepts/merges
+    prompt: Describe the steps of a background merge, from choosing parts to the finished result.
+    key_points:
+      - ClickHouse decides which parts to merge and loads their data, decompressing the column files, into memory
+      - The data is merged into larger column files while keeping the sorting order
+      - The output part gets its own sparse index for the new row ranges
+      - The result is compressed and written as a new part, and the source parts become inactive and are deleted later
+  - id: q6
+    type: application
+    difficulty: 4
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/core-concepts/merges
+    prompt: >-
+      A customer sees system.parts filling with many small, recently created parts after a bulk load and asks
+      whether something is broken. What do you tell them and what do you check?
+    key_points:
+      - Inserts only write small immutable parts, and merging them into larger ones happens in the background
+      - Check the merge level and the number of active parts per partition in system.parts to see whether merges are catching up
+      - Merged-away parts stay inactive for old_parts_lifetime (8 minutes by default) before they are deleted
+      - More CPU cores and RAM raise merge throughput, and larger inserts create fewer parts in the first place

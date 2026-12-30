@@ -1,0 +1,42 @@
+# DRAFT scenario: grounded in the docs pages named in each source_url, not yet reviewed.
+concept: clickhouse.scenario.slow-dashboard
+questions:
+  - id: q1
+    type: mcq
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/guides/clickhouse/performance-and-monitoring/diagnose-slow-queries
+    prompt: A dashboard query now reads nearly every row of the table. Which tool shows whether the indexes skip any data?
+    options:
+      - EXPLAIN indexes = 1
+      - SHOW GRANTS
+      - SYSTEM FLUSH LOGS
+      - KEEPER mntr
+    answer: 0
+    explanation: EXPLAIN with indexes shows how many parts and granules the indexes exclude; no Indexes section means the whole table is read.
+  - id: q2
+    type: application
+    difficulty: 4
+    reviewed: false
+    source_url: https://clickhouse.com/docs/guides/clickhouse/performance-and-monitoring/diagnose-slow-queries
+    prompt: >-
+      A customer's key dashboard query was fast at 50 million rows and is slow at 3 billion. Walk through how you
+      investigate.
+    key_points:
+      - Find the query pattern in system.query_log by normalized_query_hash and compare duration, read_rows and memory over time
+      - Choose a representative run and inspect it with EXPLAIN, including indexes
+      - If the plan reads the whole table, the filter does not match the table's sorting key, so the primary index cannot skip granules
+      - Form a hypothesis first, then change the query or schema, such as the ORDER BY, and measure again
+  - id: q3
+    type: application
+    difficulty: 5
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/core-concepts/primary-indexes
+    prompt: >-
+      The EXPLAIN output shows the table is read almost entirely for a query filtering on a column that is not at
+      the start of the sorting key. Explain why in terms of parts and granules and what you can propose.
+    key_points:
+      - Rows in each part are sorted by the sorting key and the sparse primary index points at granules of 8192 rows by default
+      - A filter on a column that does not match the leading sorting key columns cannot let ClickHouse skip many granules
+      - Options include reordering or redesigning the sorting key for the dominant query pattern
+      - Check the effect again with EXPLAIN indexes = 1 and the rows read in the query log

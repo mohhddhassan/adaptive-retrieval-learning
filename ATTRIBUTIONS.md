@@ -4,19 +4,19 @@ The [MIT license](LICENSE) covers ARL's application code. Third-party material r
 
 ## ClickHouse® database course
 
-ARL is an independent learning project. Neither ClickHouse, Inc. nor Altinity provides, sponsors or endorses this course.
+See the [course license](courses/clickhouse/LICENSE.md) for reuse terms. ARL is an independent learning project. Neither ClickHouse, Inc. nor Altinity provides, sponsors or endorses this course.
 
 ### Technical documentation
 
 The [course files](courses/clickhouse/content) draw on the [ClickHouse documentation](https://clickhouse.com/docs) by ClickHouse, Inc. and its contributors. ARL condenses explanations into lessons and turns examples into questions, answer choices and grading criteria. Each lesson lists its references in `source_urls`. Each question carries its own `source_url`.
 
-For example, the [integrations lesson](courses/clickhouse/content/s4.integrations.yaml) adapts the explanation of how queries reach external systems from [Table Engines for Integrations](https://clickhouse.com/docs/reference/engines/table-engines/integrations).
+For example, the [integrations lesson](courses/clickhouse/content/clickhouse.integrations.yaml) adapts the explanation of how queries reach external systems from [Table Engines for Integrations](https://clickhouse.com/docs/reference/engines/table-engines/integrations).
 
 The [documentation license](https://github.com/ClickHouse/ClickHouse/blob/master/docs/LICENSE) is [Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International](https://creativecommons.org/licenses/by-nc-sa/4.0/). This license also applies to adaptations of that material in ARL. When sharing those adaptations, credit the authors, link to the source and license, and identify your changes. Use the material only for noncommercial purposes and share further adaptations under the same or a compatible license. See the [full terms and warranty disclaimer](https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.en).
 
 ### Curriculum outline
 
-The first four sections of the [curriculum](courses/clickhouse/curriculum.yaml) follow the topic names, grouping and sequence of the public [Altinity Administrator Training syllabus](https://altinity.com/clickhouse-training/). ARL adds its own section titles and a fifth section of practical scenarios. This credit refers to the public outline. Any rights in the original outline remain with its owner.
+The public [Altinity Administrator Training syllabus](https://altinity.com/clickhouse-training/) informed the original course outline. ARL now organises its [curriculum](courses/clickhouse/curriculum.yaml) around five areas of database work followed by practical scenarios. Rights in the earlier source outline remain with its owner.
 
 ## Review scheduling
 

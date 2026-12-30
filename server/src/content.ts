@@ -67,17 +67,33 @@ export function shuffleOptions(id: string, options: string[], answer: number): {
   return { options: order.map((i) => options[i]), answer: order.indexOf(answer) };
 }
 
-/** Flatten sessions > topics > subtopics into leaf concepts, in curriculum order. */
-export function flattenCurriculum(doc: any): Omit<ConceptDef, 'learn' | 'questions'>[] {
+// Dots separate the course, concept and question. Only a concept key can contain dots.
+const KEY = /^[a-zA-Z0-9_-]+$/;
+
+/** Position and grouping can change without changing a learner's progress keys. */
+export function flattenCurriculum(doc: any, file = 'curriculum.yaml'): Omit<ConceptDef, 'learn' | 'questions'>[] {
+  const courseId = doc?.course?.id;
+  if (typeof courseId !== 'string' || !KEY.test(courseId)) fail(file, 'invalid course id');
+  const seen = new Set<string>();
+  const sections = new Set<string>();
   const out: Omit<ConceptDef, 'learn' | 'questions'>[] = [];
   let position = 0;
   for (const s of doc.sessions ?? []) {
+    if (typeof s.id !== 'string' || !s.id.trim()) fail(file, 'missing session id');
+    if (sections.has(s.id)) fail(file, `duplicate session id "${s.id}"`);
+    sections.add(s.id);
     for (const t of s.topics ?? []) {
       const subs: any[] | undefined = t.subtopics?.length ? t.subtopics : undefined;
       for (const leaf of subs ?? [t]) {
+        if (typeof leaf.id !== 'string' || !leaf.id.split('.').every((part: string) => KEY.test(part))) {
+          fail(file, `invalid concept id in session "${s.id}"`);
+        }
+        const id = `${courseId}.${leaf.id}`;
+        if (seen.has(id)) fail(file, `duplicate concept id "${id}"`);
+        seen.add(id);
         position += 1;
         out.push({
-          id: subs ? `${s.id}.${t.id}.${leaf.id}` : `${s.id}.${t.id}`,
+          id,
           sessionId: s.id,
           sessionTitle: s.title,
           topicTitle: t.title,
@@ -99,8 +115,9 @@ function parseQuestions(file: string, conceptId: string, raw: any[]): QuestionDe
   const seen = new Set<string>();
   return raw.map((q, i) => {
     const where = `question #${i + 1}`;
-    const localId = String(q.id ?? '');
+    const localId = q.id;
     if (!localId) fail(file, `${where} is missing "id"`);
+    if (typeof localId !== 'string' || !KEY.test(localId)) fail(file, `${where}: invalid question id`);
     if (seen.has(localId)) fail(file, `${where}: duplicate id "${localId}"`);
     seen.add(localId);
     if (!QTYPES.includes(q.type)) fail(file, `${where} (${localId}): type must be one of ${QTYPES.join(', ')}`);
@@ -148,8 +165,10 @@ export function loadCourses(dir: string): CourseDef[] {
     if (!existsSync(curFile)) continue;
     const doc = parse(readFileSync(curFile, 'utf8'));
     if (!doc?.course?.id || !doc?.course?.title) fail(curFile, 'needs a "course: {id, title}" header');
-    const concepts: ConceptDef[] = flattenCurriculum(doc).map((c) => ({ ...c, learn: null, questions: [] }));
+    if (courses.some((course) => course.id === doc.course.id)) fail(curFile, `duplicate course id "${doc.course.id}"`);
+    const concepts: ConceptDef[] = flattenCurriculum(doc, curFile).map((c) => ({ ...c, learn: null, questions: [] }));
     const byId = new Map(concepts.map((c) => [c.id, c]));
+    const loaded = new Set<string>();
 
     const contentDir = path.join(courseDir, 'content');
     if (existsSync(contentDir)) {
@@ -158,6 +177,8 @@ export function loadCourses(dir: string): CourseDef[] {
         const c = parse(readFileSync(file, 'utf8'));
         const concept = byId.get(String(c?.concept));
         if (!concept) fail(file, `concept "${c?.concept}" is not in curriculum.yaml`);
+        if (loaded.has(concept.id)) fail(file, `duplicate content for "${concept.id}"`);
+        loaded.add(concept.id);
         if (c.learn) {
           if (typeof c.learn.summary !== 'string' || !c.learn.summary.trim()) fail(file, 'learn.summary is empty');
           const urls = c.learn.source_urls ?? (c.learn.source_url ? [c.learn.source_url] : []);

@@ -1,0 +1,88 @@
+# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
+concept: clickhouse.distributed-writes
+learn:
+  source_urls:
+    - https://clickhouse.com/docs/engines/table-engines/special/distributed
+    - https://clickhouse.com/docs/concepts/features/operations/insert/inserting-data
+    - https://clickhouse.com/docs/engines/table-engines/mergetree-family/replication
+  reviewed: false
+  summary: |
+    There are two ways to write into a sharded cluster. The docs recommend inserting directly into the local
+    MergeTree (or Replicated) tables, balancing requests across the nodes on the client side and setting
+    internal_replication=true. If that is inconvenient you can insert through a Distributed table, which
+    distributes the writes across the nodes; again, internal_replication=true is advised.
+
+    To write into a Distributed table it needs a sharding_key (unless there is a single shard, or
+    insert_distributed_one_random_shard is on). Each shard can have a weight in the config, and rows are spread
+    in proportion to the weights.
+
+    internal_replication is set per shard in the cluster configuration. When true, the write goes to the first
+    healthy replica and the replicated table copies it to the others. When false, the default, the Distributed
+    table writes to every replica itself, which is worse: it does not check consistency, and replicas can drift.
+    By default a Distributed insert is first stored on the initiator's disk and sent to the shards in the
+    background (distributed_foreground_insert=false makes it wait). For stronger guarantees on replicated tables,
+    insert_quorum waits for confirmation from several replicas.
+questions:
+  - id: q1
+    type: mcq
+    difficulty: 2
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/features/operations/insert/inserting-data
+    prompt: What does the documentation recommend for inserting into a sharded cluster?
+    options:
+      - Insert directly into the local MergeTree or Replicated tables, balancing across nodes, with internal_replication=true
+      - Always insert through a Distributed table with internal_replication=false
+      - Insert only on the first shard and let it forward the data
+      - Insert through Keeper
+    answer: 0
+    explanation: Direct inserts with client-side balancing are preferred; a Distributed table with internal_replication=true is the alternative.
+  - id: q2
+    type: mcq
+    difficulty: 2
+    reviewed: false
+    source_url: https://clickhouse.com/docs/engines/table-engines/special/distributed
+    prompt: Why must a Distributed table have a sharding_key to accept inserts into several shards?
+    options:
+      - The engine needs it to decide which shard each row belongs to
+      - It is used to encrypt data in transit
+      - It selects the replica that merges the data
+      - It sets the Keeper path
+    answer: 0
+    explanation: The sharding key tells the table how to split the inserted data across shards.
+  - id: q3
+    type: mcq
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/engines/table-engines/special/distributed
+    prompt: With internal_replication=true on a shard of Replicated tables, how is an insert written?
+    options:
+      - To the first healthy replica, and replication copies it to the others
+      - To every replica by the Distributed table itself
+      - To a random replica, without replication
+      - To Keeper first, then to the replicas
+    answer: 0
+    explanation: With true, one replica receives the write and the replicated table does the copying.
+  - id: q4
+    type: free_text
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/engines/table-engines/special/distributed
+    prompt: Compare internal_replication=true and false for a Distributed table over replicated tables.
+    key_points:
+      - With true the write goes to the first healthy replica and the replicated table copies it to the others
+      - With false, the default, the Distributed table writes to all replicas itself
+      - The false behaviour does not check consistency between replicas, so they can drift apart
+      - For Replicated*MergeTree tables the true setting is the right choice
+  - id: q5
+    type: application
+    difficulty: 4
+    reviewed: false
+    source_url: https://clickhouse.com/docs/engines/table-engines/special/distributed
+    prompt: >-
+      A customer inserts through a Distributed table over ReplicatedMergeTree tables and later finds that replicas
+      of the same shard hold slightly different data. What is the likely cause and the fix?
+    key_points:
+      - The shard probably has internal_replication=false, the default, so the Distributed table writes to every replica itself
+      - That path does not check consistency between replicas, so they can drift
+      - Set internal_replication=true so one replica receives the write and replication copies it
+      - Optionally use insert_quorum to get confirmation from several replicas

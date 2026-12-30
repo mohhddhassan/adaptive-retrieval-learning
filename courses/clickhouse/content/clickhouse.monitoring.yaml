@@ -1,0 +1,84 @@
+# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
+concept: clickhouse.monitoring
+learn:
+  source_urls:
+    - https://clickhouse.com/docs/guides/oss/deployment-and-scaling/monitoring/monitoring
+  reviewed: false
+  summary: |
+    ClickHouse has built-in instruments for monitoring itself. Server metrics live in three system tables:
+    system.metrics (current values), system.events (counters of things that happened) and
+    system.asynchronous_metrics (values computed periodically). Server events are tracked in the server logs, which
+    are configured in the logger section.
+
+    There is a built-in advanced observability dashboard at $HOST:$PORT/dashboard (it asks for a user and password)
+    showing metrics such as queries per second, CPU usage and running queries, backed by the
+    system.asynchronous_metric_log table. You can also export metrics to Graphite or Prometheus by configuring the
+    matching section of the server configuration, after setting up Graphite or Prometheus themselves.
+
+    A simple availability check is an HTTP GET to /ping, which returns 200 OK when the server is up. For
+    replication, system.replicas shows each replica's state; for Keeper, the ruok and mntr four-letter commands
+    help; and system.query_log covers query behaviour.
+questions:
+  - id: q1
+    type: mcq
+    difficulty: 1
+    reviewed: false
+    source_url: https://clickhouse.com/docs/guides/oss/deployment-and-scaling/monitoring/monitoring
+    prompt: Which tables hold ClickHouse server metrics?
+    options:
+      - system.metrics, system.events and system.asynchronous_metrics
+      - system.users, system.roles and system.quotas
+      - system.parts, system.columns and system.tables
+      - system.macros, system.clusters and system.zookeeper
+    answer: 0
+    explanation: Current values, event counters and periodically computed values are in these three tables.
+  - id: q2
+    type: mcq
+    difficulty: 2
+    reviewed: false
+    source_url: https://clickhouse.com/docs/guides/oss/deployment-and-scaling/monitoring/monitoring
+    prompt: Where is the built-in advanced observability dashboard served?
+    options:
+      - At $HOST:$PORT/dashboard, with a user and password
+      - At port 9181 only
+      - Only inside ClickHouse Cloud
+      - In the system.dashboard table
+    answer: 0
+    explanation: The server exposes the dashboard on its HTTP port at /dashboard.
+  - id: q3
+    type: mcq
+    difficulty: 2
+    reviewed: false
+    source_url: https://clickhouse.com/docs/guides/oss/deployment-and-scaling/monitoring/monitoring
+    prompt: What is the simplest way to check over HTTP that a server is available?
+    options:
+      - An HTTP GET request to /ping, which returns 200 OK
+      - A POST to /dashboard
+      - Reading system.parts
+      - Running OPTIMIZE TABLE
+    answer: 0
+    explanation: /ping answers 200 OK when the server is available.
+  - id: q4
+    type: free_text
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/guides/oss/deployment-and-scaling/monitoring/monitoring
+    prompt: What built-in options do you have for monitoring a self-managed ClickHouse server?
+    key_points:
+      - The system.metrics, system.events and system.asynchronous_metrics tables
+      - The built-in dashboard at /dashboard, backed by system.asynchronous_metric_log
+      - Exporting metrics to Prometheus or Graphite through server configuration
+      - An availability check with HTTP GET /ping
+  - id: q5
+    type: application
+    difficulty: 4
+    reviewed: false
+    source_url: https://clickhouse.com/docs/guides/oss/deployment-and-scaling/monitoring/monitoring
+    prompt: >-
+      A customer already runs Prometheus and Grafana and wants alerts for their replicated ClickHouse cluster.
+      What would you set up and what would you also check outside the metrics export?
+    key_points:
+      - Enable the Prometheus export in the server configuration and scrape it from the existing Prometheus
+      - Alert on health from system.metrics, system.events and system.asynchronous_metrics
+      - Use the /ping endpoint for availability checks
+      - Also watch replication state in system.replicas and the health of Keeper, for example with its ruok and mntr commands

@@ -2,65 +2,122 @@ course:
   id: clickhouse
   title: ClickHouse
 
-# Canonical ARL curriculum. Each leaf is a "concept": the unit that gets
-# questions, mastery tracking and review scheduling.
+# A leaf ID stays with its lesson when a section moves or changes name.
+# Only the course ID and the leaf ID form the permanent concept key.
 sessions:
-  - id: s1
-    title: Storage Fundamentals
+  - id: fundamentals
+    title: Database Fundamentals
     topics:
-      - {id: what-is-clickhouse, title: What is ClickHouse}
-      - {id: getting-to-know, title: Getting to know ClickHouse}
-      - id: mergetree
-        title: Understanding the MergeTree engine
+      - id: introduction
+        title: Understanding analytical databases and ClickHouse
+      - id: first-queries
+        title: Connecting to ClickHouse and running your first queries
+
+  - id: storage
+    title: Data Storage and Lifecycle
+    topics:
+      - id: write-path
+        title: Writing and storing data
         subtopics:
-          - {id: how-data-is-stored, title: How data is stored}
-          - {id: background-processes, title: What happens in the background}
-          - {id: modifying-data, title: How to modify data}
-  - id: s2
-    title: Clusters & Replication
-    topics:
-      - id: cluster-setup
-        title: Setting up a cluster
+          - id: mergetree.storage
+            title: Data parts, sorting keys and sparse indexes
+          - id: integrations
+            title: Files, external databases and streaming sources
+      - id: lifecycle
+        title: Managing stored data
         subtopics:
-          - {id: replication, title: Understanding replication}
-          - {id: creating-tables, title: Creating tables in a cluster}
-          - {id: querying-distributed, title: Querying distributed tables}
-          - {id: inserting-data, title: Inserting data into a cluster}
-  - id: s3
-    title: Resource Management & Debugging
+          - id: mergetree.merges
+            title: Background merges and part consolidation
+          - id: mutations
+            title: Updates, deletes and mutations
+          - id: storage-policies
+            title: Disks, volumes and storage policies
+
+  - id: distributed
+    title: Distributed Architecture
     topics:
-      - id: resource-management
+      - id: coordination
+        title: Coordination and replication
+        subtopics:
+          - id: keeper
+            title: ClickHouse Keeper, ZooKeeper and consensus
+          - id: replication
+            title: Shards, replicas and data replication
+          - id: networking
+            title: Network interfaces, ports and inter-server communication
+      - id: distributed-sql
+        title: Distributed SQL
+        subtopics:
+          - id: distributed-ddl
+            title: Cluster-wide DDL and replicated tables
+          - id: distributed-writes
+            title: Write distribution and sharding keys
+          - id: distributed-reads
+            title: Distributed queries and replica selection
+
+  - id: performance
+    title: Performance and Troubleshooting
+    topics:
+      - id: observability
+        title: Observability
+        subtopics:
+          - id: monitoring
+            title: System metrics, logs and monitoring
+          - id: query-diagnostics
+            title: Query history and performance investigation
+      - id: resources
         title: Resource management
         subtopics:
-          - {id: disk, title: Disk}
-          - {id: memory, title: Memory}
-          - {id: cpu, title: CPU}
-          - {id: network, title: Network}
-      - {id: debugging, title: How to debug issues}
-  - id: s4
-    title: Administration
+          - id: query-parallelism
+            title: CPU utilisation and query parallelism
+          - id: memory-management
+            title: Memory allocation and query limits
+          - id: disk-usage
+            title: Disk utilisation and storage pressure
+
+  - id: operations
+    title: Operations and Reliability
     topics:
-      - {id: install-upgrade, title: Installation and upgrade}
-      - id: configuration
-        title: Configuration
-        subtopics:
-          - {id: storage-policies, title: Storage policies}
-          - {id: user-management, title: User management}
-      - {id: monitoring, title: Monitoring}
-      - {id: keeper, title: ZooKeeper and Keeper}
-      - {id: backup, title: Backup}
-      - {id: integrations, title: Integrations}
-  - id: s5
+      - id: access-control
+        title: Users, roles, privileges and quotas
+      - id: backup
+        title: Backup and recovery
+      - id: deployment
+        title: Installation, version management and upgrades
+
+  - id: scenarios
     title: Practical Scenarios
-    gate: mastery   # unlocks once every earlier concept has reached review
+    gate: mastery
     topics:
-      - {id: too-many-parts, title: "Scenario: ingest is creating too many parts"}
-      - {id: memory-limit, title: "Scenario: a query fails on its memory limit"}
-      - {id: slow-dashboard, title: "Scenario: a dashboard got slow as data grew"}
-      - {id: replica-readonly, title: "Scenario: a replica goes read-only"}
-      - {id: cluster-design, title: "Scenario: designing a cluster for a new customer"}
-      - {id: upgrade-plan, title: "Scenario: planning a production upgrade"}
-      - {id: backup-plan, title: "Scenario: designing backup and recovery"}
-      - {id: data-loading, title: "Scenario: loading data from files and streams"}
-      - {id: access-control, title: "Scenario: locking down access for analysts"}
-      - {id: disk-pressure, title: "Scenario: disks are filling up"}
+      - id: ingestion
+        title: Data ingestion
+        subtopics:
+          - id: scenario.data-loading
+            title: Designing a file and streaming ingestion pipeline
+          - id: scenario.too-many-parts
+            title: Diagnosing excessive part creation
+      - id: queries
+        title: Query performance
+        subtopics:
+          - id: scenario.slow-dashboard
+            title: Investigating dashboard latency
+          - id: scenario.memory-limit
+            title: Resolving memory limit exceptions
+      - id: infrastructure
+        title: Infrastructure
+        subtopics:
+          - id: scenario.disk-pressure
+            title: Managing disk exhaustion
+          - id: scenario.cluster-design
+            title: Designing a scalable cluster
+          - id: scenario.readonly-replica
+            title: Recovering a read-only replica
+      - id: maintenance
+        title: Security and recovery
+        subtopics:
+          - id: scenario.access-control
+            title: Implementing least-privilege access
+          - id: scenario.disaster-recovery
+            title: Planning disaster recovery
+          - id: scenario.upgrade
+            title: Executing a rolling upgrade

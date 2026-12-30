@@ -1,0 +1,84 @@
+# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
+concept: clickhouse.storage-policies
+learn:
+  source_urls:
+    - https://clickhouse.com/docs/reference/system-tables/storage_policies
+    - https://clickhouse.com/docs/concepts/features/backup-restore/local-disk
+  reviewed: false
+  summary: |
+    Storage is configured in the server configuration, in a storage_configuration section placed in a file under
+    config.d. It has two parts: disks, where each disk has a name and a path (or an object-storage definition), and
+    policies, where each policy lists volumes, and each volume lists its disks. A policy can also set move_factor,
+    the free-space fraction that triggers moves to the next volume (default 0.1).
+
+    A table uses a policy through SETTINGS storage_policy = 'policy_name'. system.storage_policies shows each
+    policy with its volumes, volume priority, disks, move_factor and max_data_part_size. When an INSERT creates a
+    part, ClickHouse tries the rules in order and picks the first one that matches and has room; if no disk meets the
+    threshold, the insert fails with NOT_ENOUGH_SPACE. A TTL move rule that is already in the past for the inserted
+    rows applies right away, unless perform_ttl_move_on_insert is turned off on the destination volume.
+
+    Backups use the same disk definitions: a disk used as a backup destination must be listed in the backups
+    section as an allowed disk. An S3 disk used for BACKUP and RESTORE should not also be used for MergeTree data.
+questions:
+  - id: q1
+    type: mcq
+    difficulty: 1
+    reviewed: false
+    source_url: https://clickhouse.com/docs/reference/system-tables/storage_policies
+    prompt: Which system table shows the storage policies and volumes defined in the server configuration?
+    options:
+      - system.storage_policies
+      - system.settings
+      - system.zookeeper
+      - system.mutations
+    answer: 0
+    explanation: It lists policies with their volumes, disks, move_factor and part size limits.
+  - id: q2
+    type: mcq
+    difficulty: 2
+    reviewed: false
+    source_url: https://clickhouse.com/docs/reference/system-tables/storage_policies
+    prompt: What is the hierarchy inside a storage policy?
+    options:
+      - A policy contains volumes, and each volume contains disks
+      - A policy contains tables, and each table contains disks
+      - A disk contains policies, and each policy contains volumes
+      - A volume contains policies, and each policy contains parts
+    answer: 0
+    explanation: Disks are defined first, then policies group them into ordered volumes.
+  - id: q3
+    type: mcq
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/features/backup-restore/local-disk
+    prompt: What must be configured before a disk can be used as a backup destination?
+    options:
+      - The disk must be listed as an allowed disk in the backups section of the configuration
+      - The disk must have move_factor set to 1
+      - The disk must be the first volume of every policy
+      - Nothing; any disk works automatically
+    answer: 0
+    explanation: Backup destinations are restricted to disks named in the backups allowed_disk configuration.
+  - id: q4
+    type: free_text
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/reference/system-tables/storage_policies
+    prompt: Describe how you configure a hot and a cold tier and attach it to a table.
+    key_points:
+      - Add a storage_configuration in a file under config.d that defines the disks
+      - Define a policy with a hot volume and a cold volume, and optionally a move_factor
+      - Create or alter the table with SETTINGS storage_policy set to the policy name
+      - Verify the result in system.storage_policies
+  - id: q5
+    type: application
+    difficulty: 4
+    reviewed: false
+    source_url: https://clickhouse.com/docs/reference/system-tables/storage_policies
+    prompt: >-
+      After you add a new disk to a policy, inserts start failing with NOT_ENOUGH_SPACE even though the new disk is
+      empty. What would you check?
+    key_points:
+      - NOT_ENOUGH_SPACE appears when no disk in the chosen volume meets the space threshold or a size limit such as max_data_part_size
+      - Check system.storage_policies for the volumes, their disks and limits in the policy the table actually uses
+      - Confirm the table uses the intended policy, and whether a TTL move rule is directing new parts to a particular volume

@@ -46,25 +46,31 @@ The web app sends the fixed user ID `local`. The API uses the ID to group progre
 
 ## Course format
 
-Start with [the ClickHouse® database curriculum](courses/clickhouse/curriculum.yaml) and [a complete concept](courses/clickhouse/content/s1.what-is-clickhouse.yaml).
+Start with [the ClickHouse® database curriculum](courses/clickhouse/curriculum.yaml) and [a complete concept](courses/clickhouse/content/clickhouse.introduction.yaml).
 
 - Each course has a `courses/<id>/curriculum.yaml` file with a course ID, title and ordered sessions.
-- Each topic or leaf subtopic becomes a concept. Its ID is `session.topic` or `session.topic.subtopic`.
+- Each topic without subtopics and each leaf subtopic defines one concept. Its permanent ID joins the course ID to the leaf ID. For example, `clickhouse` and `mergetree.storage` form `clickhouse.mergetree.storage`. Section IDs, parent topics, titles, filenames and positions do not enter the key.
 - A concept file under `content/` contains an optional lesson and a list of questions. Each question has a local ID, type, difficulty, prompt, review flag and source link.
 - Multiple choice uses `options` and a zero-based `answer`. The loader shuffles the options deterministically unless `shuffle: false` is set. Written and application questions use `key_points`.
 
-Keep IDs stable so progress stays linked to the same material. The loader accepts multiple course folders, but the UI opens only the first course by title. Concept IDs must be unique across courses because the database uses them as global keys.
+Use letters A-Z or a-z, digits, underscores and hyphens in course and question IDs. A leaf ID can also join several such keys with dots. Course IDs must be unique, leaf IDs must be unique within their course and local question IDs must be unique within their concept. Set `concept` in each content file to the full concept ID. Only one file may supply content for a concept.
+
+For example, the local key `q1` always identifies `clickhouse.introduction.q1`, even when the question moves down the list. Never renumber questions or change an ID when moving or renaming a lesson. Use a new ID for a different learning objective. Multiple courses may reuse a leaf ID. The UI opens the first course by title.
+
+### Starting with permanent IDs
+
+ARL uses `data/learning.db` for the new curriculum. The previous default path `data/arl.db` redirects to the new path without copying, modifying or deleting the old database. A custom database with section-based ClickHouse IDs stops startup before content sync. Choose a new `DB_PATH` in `.env` and restart. Later restarts reuse the new file and retain its progress.
 
 ## Reviewing a concept
 
 Run `bun run review` to see outstanding drafts. Inspect a concept and compare its lesson, choices, explanations and grading criteria with the linked sources.
 
 ```sh
-bun run review show s1.what-is-clickhouse
+bun run review show clickhouse.introduction
 ```
 
-After checking the entire file, run `bun run review mark s1.what-is-clickhouse`. This updates every review flag in that file. Restart the server to reload the course. Setting `ALLOW_UNREVIEWED=false` excludes draft questions. Check the lesson before marking any of its questions as reviewed, since the question filter does not independently hide the lesson.
+After checking the entire file, run `bun run review mark clickhouse.introduction`. This updates every review flag in that file. Restart the server to reload the course. Setting `ALLOW_UNREVIEWED=false` excludes draft questions. Check the lesson before marking any of its questions as reviewed, since the question filter does not independently hide the lesson.
 
-Keep the source links with each lesson and question. Record the creator, original work, license and changes for any adapted material in [Attributions](ATTRIBUTIONS.md).
+Keep the source links with each lesson and question. Record the creator, original work, license and changes for any adapted material in [Attributions](ATTRIBUTIONS.md). See the [course license](courses/clickhouse/LICENSE.md) for the bundled material.
 
 ClickHouse is a registered trademark of ClickHouse, Inc. [https://clickhouse.com/](https://clickhouse.com/)

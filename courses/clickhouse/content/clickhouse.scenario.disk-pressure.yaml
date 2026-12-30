@@ -1,0 +1,42 @@
+# DRAFT scenario: grounded in the docs pages named in each source_url, not yet reviewed.
+concept: clickhouse.scenario.disk-pressure
+questions:
+  - id: q1
+    type: mcq
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/core-concepts/merges
+    prompt: Disk usage spikes during heavy merges and drops again a few minutes later. What is the likely explanation?
+    options:
+      - Merged parts are written before the source parts are deleted, which happens after old_parts_lifetime
+      - The query log is being rewritten
+      - Keeper snapshots are copied to the data disk
+      - Replicas are exchanging full backups
+    answer: 0
+    explanation: Inactive parts are deleted after old_parts_lifetime, 8 minutes by default, so usage is temporarily higher.
+  - id: q2
+    type: application
+    difficulty: 4
+    reviewed: false
+    source_url: https://clickhouse.com/docs/reference/system-tables/storage_policies
+    prompt: >-
+      A customer's fastest disks are almost full, and inserts occasionally fail with NOT_ENOUGH_SPACE. Give them a
+      short-term and a long-term plan.
+    key_points:
+      - Short term, free or add space and check system.storage_policies to see which volumes and limits the table's policy has
+      - Long term, add a second volume (cold or object storage) to the policy and attach it with storage_policy
+      - Use move_factor for automatic moves when free space gets low, and TTL ... TO VOLUME for age-based moves
+      - Watch the background moves in system.moves and keep headroom for merges
+  - id: q3
+    type: application
+    difficulty: 5
+    reviewed: false
+    source_url: https://clickhouse.com/docs/reference/system-tables/storage_policies
+    prompt: >-
+      The customer added a TTL rule moving data older than a year to cold storage, but newly inserted historical
+      data seems to land directly on the cold volume. Is that a bug?
+    key_points:
+      - By default, if the TTL move rule is already in the past for the inserted rows, the part is placed directly on the destination volume
+      - This is controlled by perform_ttl_move_on_insert on the TTL destination volume
+      - Setting it to 0 makes inserts follow volume priority first and moves them later in the background, visible in system.moves
+      - So it is expected behaviour rather than a bug, and the customer can choose

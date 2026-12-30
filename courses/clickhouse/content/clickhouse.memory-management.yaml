@@ -1,0 +1,85 @@
+# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
+concept: clickhouse.memory-management
+learn:
+  source_urls:
+    - https://clickhouse.com/docs/reference/settings/session-settings/max-memory-usage
+    - https://clickhouse.com/docs/reference/settings/server-settings/settings/max-server-memory-usage
+  reviewed: false
+  summary: |
+    Memory is limited at several levels. max_memory_usage is the most RAM a single query may use on a single
+    server (0 means unlimited). It does not look at how much memory the machine has. max_memory_usage_for_user
+    limits all queries of one user on a server, and max_server_memory_usage together with
+    max_server_memory_usage_to_ram_ratio (default 0.9, meaning 90 percent of available memory) limits the whole
+    server. Memory use is also restricted by the other limits, so the tightest one wins.
+
+    You can see the current memory use of each query with SHOW PROCESSLIST. Peak memory per query is tracked and
+    written to the log. Memory for the states of some aggregate functions on String and Array arguments (min, max,
+    any, anyLast, argMin, argMax) is not fully tracked.
+
+    Limits can be set per user, for example ALTER USER name SETTINGS max_memory_usage_for_user = ... . A smaller
+    max_threads value lowers a query's memory use, and background merges need memory too: more RAM and cores
+    increase merge throughput, and vertical merging trades merge speed for lower memory.
+questions:
+  - id: q1
+    type: mcq
+    difficulty: 1
+    reviewed: false
+    source_url: https://clickhouse.com/docs/reference/settings/session-settings/max-memory-usage
+    prompt: What does max_memory_usage limit?
+    options:
+      - The RAM a single query may use on a single server
+      - The RAM of the whole server
+      - The RAM all of a user's queries use across the cluster
+      - The disk space used by temporary files
+    answer: 0
+    explanation: It applies to one query on one server; user-level and server-level limits are separate settings.
+  - id: q2
+    type: mcq
+    difficulty: 2
+    reviewed: false
+    source_url: https://clickhouse.com/docs/reference/settings/server-settings/settings/max-server-memory-usage
+    prompt: What does max_server_memory_usage_to_ram_ratio = 0.9 mean?
+    options:
+      - The server may use up to 90 percent of the available memory
+      - Each query may use 90 percent of its quota
+      - 90 percent of memory is reserved for merges
+      - The server restarts when it reaches 90 percent
+    answer: 0
+    explanation: The ratio caps the server's memory as a share of all available memory; 0.9 is the default.
+  - id: q3
+    type: mcq
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/reference/settings/session-settings/max-memory-usage
+    prompt: Where can you see how much memory a currently running query uses?
+    options:
+      - SHOW PROCESSLIST
+      - SHOW CREATE TABLE
+      - system.disks
+      - system.macros
+    answer: 0
+    explanation: SHOW PROCESSLIST shows the current memory consumption of each query; peaks are logged.
+  - id: q4
+    type: free_text
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/reference/settings/session-settings/max-memory-usage
+    prompt: Explain the layers of memory limits in ClickHouse and which one applies to what.
+    key_points:
+      - max_memory_usage limits one query on one server
+      - max_memory_usage_for_user limits all of one user's queries on a server
+      - max_server_memory_usage and its RAM ratio limit the whole server
+      - The restrictions apply together, so the tightest limit is the one that stops a query
+  - id: q5
+    type: application
+    difficulty: 4
+    reviewed: false
+    source_url: https://clickhouse.com/docs/reference/settings/session-settings/max-memory-usage
+    prompt: >-
+      A customer's report query fails because it exceeds its memory limit. They ask you to just set the limit to
+      unlimited. What do you tell them and what do you do instead?
+    key_points:
+      - Unlimited (0) per query does not remove the user and server limits, and an unbounded query can endanger the whole server
+      - Find the query's peak memory in the logs or SHOW PROCESSLIST and see which limit was hit
+      - Reduce what the query needs, for example fewer threads (a smaller max_threads uses less memory) or a better query shape
+      - If a bigger limit is justified, raise it deliberately for that user or profile rather than removing the limit

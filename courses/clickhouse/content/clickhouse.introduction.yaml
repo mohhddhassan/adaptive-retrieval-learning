@@ -1,0 +1,80 @@
+# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
+concept: clickhouse.introduction
+learn:
+  source_urls:
+    - https://clickhouse.com/docs/get-started/about/intro
+  reviewed: false
+  summary: |
+    A shop records one order at a time. At the end of the month, the team wants to compare sales across
+    every region. Finding a single order and adding up millions of orders are different jobs.
+
+    ClickHouse is a column-oriented SQL database for online analytical processing (OLAP). A sales report
+    can read the region and amount columns while skipping shipping addresses and customer notes. Reading
+    fewer bytes can help a dashboard summarise millions of orders in under a second.
+
+    Fetching one complete order from a column store means putting its fields back together. A row
+    store keeps those fields together, which helps with individual transactions. Many shops keep a
+    row store for checkout and send a copy of the orders to ClickHouse for reporting.
+questions:
+  - id: q1
+    type: mcq
+    difficulty: 1
+    reviewed: false
+    source_url: https://clickhouse.com/docs/get-started/about/intro
+    prompt: What kind of database management system is ClickHouse?
+    options:
+      - A row-oriented system designed for transactional (OLTP) workloads
+      - A column-oriented SQL system designed for analytical (OLAP) workloads
+      - A document store designed for schemaless JSON
+      - An in-memory key-value store
+    answer: 1
+    explanation: An OLAP query might total a year of sales by region. Column storage lets it read just the fields used in that calculation.
+  - id: q2
+    type: mcq
+    difficulty: 2
+    reviewed: false
+    source_url: https://clickhouse.com/docs/get-started/about/intro
+    prompt: Why does column-oriented storage speed up a query that filters and aggregates a few columns of a wide table?
+    options:
+      - It reads only the columns the query needs instead of whole rows
+      - It keeps the entire table cached in memory at all times
+      - It rewrites the query into stored procedures
+      - It builds a separate index for every individual row
+    answer: 0
+    explanation: Each column's values are stored together, so columns the query does not touch are never read from disk.
+  - id: q3
+    type: free_text
+    difficulty: 2
+    reviewed: false
+    source_url: https://clickhouse.com/docs/get-started/about/intro
+    prompt: Explain the difference between row-oriented and column-oriented storage, and why ClickHouse uses the column-oriented approach.
+    key_points:
+      - Row-oriented storage keeps the values of one row together, while column-oriented storage keeps the values of each column together, one after another
+      - A column-oriented query reads only the columns it references, which reduces disk I/O
+      - Filters and aggregations over a few columns of a large table become much faster, which suits analytics
+      - The trade-off is that reconstructing a single full row is harder
+  - id: q4
+    type: free_text
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/get-started/about/intro
+    prompt: What does OLAP mean, and what kind of queries is ClickHouse built to run?
+    key_points:
+      - OLAP stands for online analytical processing
+      - The queries involve complex calculations such as aggregations, string processing or arithmetic
+      - They run over very large datasets
+      - In many use cases they are expected to return results in under a second (real-time analytics)
+  - id: q5
+    type: application
+    difficulty: 4
+    reviewed: false
+    source_url: https://clickhouse.com/docs/get-started/about/intro
+    prompt: >-
+      A prospect runs an online shop on a row-oriented transactional database. Their analytics dashboards, which
+      aggregate a few columns over billions of order lines, are getting slower. They ask whether ClickHouse could
+      replace the transactional database entirely. How do you position it?
+    key_points:
+      - ClickHouse is column-oriented and built for analytical (OLAP) queries such as aggregations over very large datasets
+      - Reading only the needed columns makes the dashboard-style queries fast
+      - Rebuilding single full rows is harder, so it is a better fit for analytics than for transactional workloads
+      - A common approach is to keep the transactional database for the application and use ClickHouse for the analytics

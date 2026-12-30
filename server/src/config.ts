@@ -7,7 +7,7 @@ const flag = (v: string | undefined, fallback: boolean) =>
 export const config = {
   root,
   port: Number(process.env.PORT ?? 3001),
-  dbPath: path.resolve(root, process.env.DB_PATH ?? 'data/arl.db'),
+  dbPath: path.resolve(root, process.env.DB_PATH ?? 'data/learning.db'),
   coursesDir: path.resolve(root, process.env.COURSES_DIR ?? 'courses'),
   webDist: path.resolve(root, 'web/dist'),
   allowUnreviewed: flag(process.env.ALLOW_UNREVIEWED, false),

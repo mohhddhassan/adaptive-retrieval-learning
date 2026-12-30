@@ -1,0 +1,83 @@
+# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
+concept: clickhouse.query-parallelism
+learn:
+  source_urls:
+    - https://clickhouse.com/docs/reference/settings/session-settings/max-threads
+    - https://clickhouse.com/docs/concepts/core-concepts/merges
+  reviewed: false
+  summary: |
+    If eight workers each read a block to satisfy LIMIT 10, one worker might have found all ten rows on
+    its own. Lowering max_threads for short queries can reduce that extra work and the memory needed for
+    parallel reads.
+
+    The setting caps parallel query processing. Threads fetching remote data have separate controls. The
+    default depends on available hardware. An x86 host with fewer than 32 cores and simultaneous
+    multithreading can count logical cores. Under memory pressure,
+    max_threads_min_free_memory_per_thread can reduce parallelism further.
+
+    Compare CPU counters in the ProfileEvents column of system.query_log before changing a user profile.
+    Remember that background merges also need CPU and that replicated tables use a separate pool to
+    fetch parts.
+questions:
+  - id: q1
+    type: mcq
+    difficulty: 1
+    reviewed: false
+    source_url: https://clickhouse.com/docs/reference/settings/session-settings/max-threads
+    prompt: By default, how many threads can one query use for processing (max_threads)?
+    options:
+      - The number of hardware threads (CPU cores) available to ClickHouse
+      - Exactly one
+      - Always 64
+      - Half of the cores
+    answer: 0
+    explanation: max_threads defaults to the available hardware threads (with a special case for SMT on small x86 CPUs).
+  - id: q2
+    type: mcq
+    difficulty: 2
+    reviewed: false
+    source_url: https://clickhouse.com/docs/reference/settings/session-settings/max-threads
+    prompt: What is a side effect of lowering max_threads for a query?
+    options:
+      - The query uses less memory
+      - The query uses more disk
+      - The query is replicated to fewer nodes
+      - The query ignores its WHERE clause
+    answer: 0
+    explanation: The smaller the max_threads value, the less memory the query consumes.
+  - id: q3
+    type: mcq
+    difficulty: 2
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/core-concepts/merges
+    prompt: What helps increase background merge throughput?
+    options:
+      - More CPU cores and more RAM
+      - Fewer, larger inserts of one row each
+      - Setting max_threads to 1
+      - Disabling the primary index
+    answer: 0
+    explanation: The merges guide notes that more cores and RAM raise merge throughput.
+  - id: q4
+    type: free_text
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/reference/settings/session-settings/max-threads
+    prompt: What does max_threads control, what is its default, and when might you lower it?
+    key_points:
+      - It is the maximum number of query processing threads, excluding threads fetching from remote servers
+      - By default it matches the number of CPU cores (hardware threads) available to ClickHouse
+      - Lower it for queries that finish quickly because of a LIMIT, or to reduce memory use
+  - id: q5
+    type: application
+    difficulty: 4
+    reviewed: false
+    source_url: https://clickhouse.com/docs/reference/settings/session-settings/max-threads
+    prompt: >-
+      At peak hours a shared cluster is CPU-bound because many heavy ad hoc queries run alongside the customer's
+      dashboards. How would you find the culprits and reduce their impact?
+    key_points:
+      - Use system.query_log to find the heavy queries and users, including their CPU time in ProfileEvents
+      - Give the ad hoc users their own settings, for example a lower max_threads, through a user or settings profile
+      - Lower max_threads also reduces memory use, which protects the dashboards
+      - Remember that background merges also use CPU and need headroom

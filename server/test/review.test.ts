@@ -6,7 +6,7 @@ import { loadCourses } from '../src/content';
 import { formatConcept, markReviewed, reviewStatus } from '../src/review';
 
 const coursesDir = path.resolve(import.meta.dir, '../../courses');
-const sample = path.join(coursesDir, 'clickhouse/content/s1.what-is-clickhouse.yaml');
+const sample = path.join(coursesDir, 'clickhouse/content/clickhouse.introduction.yaml');
 
 describe('review helpers', () => {
   test('status counts every unreviewed question in the bundled course', () => {
@@ -26,7 +26,7 @@ describe('review helpers', () => {
 
   test('mark flips only the file it is given, and the result still loads', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'arl-review-'));
-    const copy = path.join(dir, 's1.what-is-clickhouse.yaml');
+    const copy = path.join(dir, 'clickhouse.introduction.yaml');
     copyFileSync(sample, copy);
     const changed = markReviewed(copy, '2026-12-22');
     expect(changed).toBe(6); // learn step + 5 questions

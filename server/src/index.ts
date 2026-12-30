@@ -1,12 +1,12 @@
 import { createApp } from './app';
 import { config } from './config';
 import { loadCourses, syncContent } from './content';
-import { openDb } from './db';
+import { openDb, studyDbPath } from './db';
 import { Engine } from './engine';
 import { createLLM } from './llm';
 
-const db = openDb(config.dbPath);
 const courses = loadCourses(config.coursesDir);
+const db = openDb(studyDbPath(config.root, config.dbPath));
 syncContent(db, courses);
 
 const llm = createLLM(config.llm);

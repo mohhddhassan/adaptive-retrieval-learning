@@ -1,0 +1,42 @@
+# DRAFT scenario: grounded in the docs pages named in each source_url, not yet reviewed.
+concept: clickhouse.scenario.too-many-parts
+questions:
+  - id: q1
+    type: mcq
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/core-concepts/parts
+    prompt: A customer's ingestion job inserts one row per request and the part count keeps climbing. What is the most useful first check?
+    options:
+      - How many rows each INSERT carries and how many parts system.parts shows per table
+      - The Keeper snapshot size
+      - Whether max_threads equals the core count
+      - The TTL of the query log
+    answer: 0
+    explanation: Every insert creates a part, so small inserts mean many parts; system.parts shows the count.
+  - id: q2
+    type: application
+    difficulty: 4
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/core-concepts/parts
+    prompt: >-
+      The customer cannot change their application quickly, but it sends thousands of tiny inserts per minute.
+      What options do you give them, and what do you explain about how ClickHouse copes?
+    key_points:
+      - Each INSERT into MergeTree creates a new part, so tiny inserts create very many small parts
+      - Background merges continuously combine small parts, but heavy small-insert traffic adds merge overhead
+      - Best fix is batching inserts into larger ones, for example thousands of rows at once, on the client or in a buffering layer
+      - Asynchronous inserts let ClickHouse buffer small inserts into fewer parts when the client cannot batch
+  - id: q3
+    type: application
+    difficulty: 4
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/core-concepts/merges
+    prompt: >-
+      After batching, the part count is still high on one table that receives data for many monthly partitions at
+      once. Explain what you would look at and why partitioning matters here.
+    key_points:
+      - Merges work within a partition, so parts in different partitions are never merged together
+      - Inserting rows that span many partitions creates a part per partition, multiplying the number of parts
+      - Check system.parts per partition and the merge level to see whether merges are keeping up
+      - Consider a coarser partition key or inserting data grouped by partition

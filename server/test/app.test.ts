@@ -38,14 +38,14 @@ describe('read routes', () => {
     const r = await call('/api/health');
     expect(r.body).toEqual({ ok: true, llm: 'fake', graderError: null, allowUnreviewed: true });
   });
-  test('lists the course and builds a dashboard with five sessions', async () => {
+  test('lists the course and builds a dashboard with six sessions', async () => {
     expect((await call('/api/courses')).body).toEqual([{ id: 'clickhouse', title: 'ClickHouse' }]);
     const d = (await call('/api/courses/clickhouse/dashboard')).body;
-    expect(d.sessions.length).toBe(5);
+    expect(d.sessions.map((s: any) => s.concepts.length)).toEqual([2, 5, 6, 5, 3, 10]);
     expect(d.summary.playableCount).toBe(31);
     expect(d.summary.newAvailable).toBe(1);
-    expect(d.sessions[4].concepts[0].gated).toBe(true);
-    expect(d.sessions[4].concepts[0].unlocked).toBe(false);
+    expect(d.sessions.at(-1).concepts[0].gated).toBe(true);
+    expect(d.sessions.at(-1).concepts[0].unlocked).toBe(false);
   });
   test('unknown course and unknown routes return JSON errors', async () => {
     expect((await call('/api/courses/nope/dashboard')).status).toBe(404);
@@ -90,15 +90,15 @@ describe('a learning session over HTTP', () => {
   });
 
   test('an override is refused once a newer attempt exists', async () => {
-    const q1 = (await call('/api/session/next?course=clickhouse&concept=s1.what-is-clickhouse')).body.question;
+    const q1 = (await call('/api/session/next?course=clickhouse&concept=clickhouse.introduction')).body.question;
     const first = (await post('/api/session/answer', { questionId: q1.id, choice: 0 })).body;
-    const q2 = (await call('/api/session/next?course=clickhouse&concept=s1.what-is-clickhouse')).body.question;
+    const q2 = (await call('/api/session/next?course=clickhouse&concept=clickhouse.introduction')).body.question;
     await post('/api/session/answer', { questionId: q2.id, choice: 0 });
     expect((await post(`/api/attempts/${first.attemptId}/override`, { score: 1 })).status).toBe(409);
   });
 
   test('written answers are graded by the AI against the key points, and can be corrected', async () => {
-    const free = db.query("SELECT id FROM questions WHERE concept_id = 's1.what-is-clickhouse' AND type = 'free_text' LIMIT 1").get() as { id: string };
+    const free = db.query("SELECT id FROM questions WHERE concept_id = 'clickhouse.introduction' AND type = 'free_text' LIMIT 1").get() as { id: string };
     const r = (await post('/api/session/answer', { questionId: free.id, text: 'columns are stored together so only needed columns are read' })).body;
     expect(r.gradedBy).toBe('ai');
     expect(r.score).toBe(0.5);
@@ -112,7 +112,7 @@ describe('a learning session over HTTP', () => {
 
   test('a broken AI reply asks the learner to self-grade instead of erroring', async () => {
     llmReply = 'not json at all';
-    const free = db.query("SELECT id FROM questions WHERE concept_id = 's1.what-is-clickhouse' AND type = 'free_text' LIMIT 1").get() as { id: string };
+    const free = db.query("SELECT id FROM questions WHERE concept_id = 'clickhouse.introduction' AND type = 'free_text' LIMIT 1").get() as { id: string };
     const r = (await post('/api/session/answer', { questionId: free.id, text: 'something' })).body;
     expect(r.needsSelfGrade).toBe(true);
     expect(r.reason).toBe('error');
@@ -132,24 +132,24 @@ describe('a learning session over HTTP', () => {
 });
 
 describe('entrance test over HTTP', () => {
-  test('placement credits only what the learner proves, and survives a wrong guess', async () => {
+  test('passing the introductory section makes the first storage lesson available', async () => {
     let step = (await post('/api/placement/start', { courseId: 'clickhouse', level: 'some' })).body;
     const runId = step.runId;
     let n = 0;
     while (!step.done && n++ < 60) {
       const q = step.question;
-      // Knows the first session only: answers correctly while the concept belongs to session s1, otherwise says "I don't know".
-      const inS1 = q.conceptId.startsWith('s1.');
+      // Only the two introductory lessons are familiar.
+      const inFoundations = ['clickhouse.introduction', 'clickhouse.first-queries'].includes(q.conceptId);
       step = q.type === 'mcq'
-        ? (await post('/api/placement/answer', { runId, questionId: q.id, choice: inS1 ? correct(q.id) : null })).body
-        : (await post('/api/placement/answer', { runId, questionId: q.id, text: 'x', selfScore: inS1 ? 1 : 0 })).body;
-      if (step.needsSelfGrade) step = (await post('/api/placement/answer', { runId, questionId: q.id, text: 'x', selfScore: inS1 ? 1 : 0 })).body;
+        ? (await post('/api/placement/answer', { runId, questionId: q.id, choice: inFoundations ? correct(q.id) : null })).body
+        : (await post('/api/placement/answer', { runId, questionId: q.id, text: 'x', selfScore: inFoundations ? 1 : 0 })).body;
+      if (step.needsSelfGrade) step = (await post('/api/placement/answer', { runId, questionId: q.id, text: 'x', selfScore: inFoundations ? 1 : 0 })).body;
     }
     expect(step.done).toBe(true);
     const level = (id: string) => step.result.find((r: any) => r.conceptId === id)?.level;
-    expect(level('s1.what-is-clickhouse')).toBe('known');
-    expect(level('s2.cluster-setup.replication')).toBe('unknown');
-    expect(level('s5.too-many-parts')).toBeUndefined(); // scenarios are never placed
+    expect(level('clickhouse.introduction')).toBe('known');
+    expect(level('clickhouse.replication')).toBe('unknown');
+    expect(level('clickhouse.scenario.too-many-parts')).toBeUndefined(); // scenarios are never placed
     expect(n).toBeLessThan(25);
     const d = (await call('/api/courses/clickhouse/dashboard')).body;
     expect(d.sessions[0].concepts[0].status).toBe('review');
@@ -158,7 +158,7 @@ describe('entrance test over HTTP', () => {
     expect(d.summary).toMatchObject({ newToday: 0, newAvailable: 1, dailyNewCap: 3 });
     const next = (await call('/api/session/next?course=clickhouse')).body;
     expect(next.kind).toBe('new');
-    expect(next.concept.id).toBe('s2.cluster-setup.replication');
+    expect(next.concept.id).toBe('clickhouse.mergetree.storage');
   });
 
   test('an answer for the wrong question or a finished run is rejected', async () => {

@@ -1,5 +1,5 @@
 import { Database } from 'bun:sqlite';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 
 const INTRODUCTION_COLUMN = `introduced_via TEXT NOT NULL DEFAULT 'legacy'
@@ -79,6 +79,28 @@ CREATE TABLE IF NOT EXISTS placement_runs (
   result TEXT
 );
 `;
+
+/** Keep pre-alpha progress in its original file, including when an old .env is still in use. */
+export function studyDbPath(root: string, configured: string): string {
+  const previousDefault = path.resolve(root, 'data/arl.db');
+  const file = configured === previousDefault ? path.resolve(root, 'data/learning.db') : configured;
+  if (configured === previousDefault) {
+    console.warn('[arl] The old data/arl.db path is reserved for earlier progress. Using data/learning.db. Update DB_PATH in .env.');
+  }
+  // A custom DB_PATH can also point to the old curriculum. Check before migrations or content sync.
+  if (existsSync(file)) {
+    const existing = new Database(file, { readonly: true });
+    try {
+      const hasConcepts = existing.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'concepts'").get();
+      if (hasConcepts && existing.query("SELECT 1 FROM concepts WHERE course_id = 'clickhouse' AND id GLOB 's[1-5].*' LIMIT 1").get()) {
+        throw new Error('This database uses section-based ClickHouse IDs. Set DB_PATH to a new file to start fresh. Your previous database is unchanged.');
+      }
+    } finally {
+      existing.close();
+    }
+  }
+  return file;
+}
 
 export function openDb(file: string): Database {
   if (file !== ':memory:') mkdirSync(path.dirname(file), { recursive: true });

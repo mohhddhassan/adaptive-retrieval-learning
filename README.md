@@ -36,16 +36,16 @@ Open [localhost:3001](http://localhost:3001) and select **Start today's session*
 ## How a session works
 
 1. **Review what's due.** ARL prioritises the concepts you're most likely to forget.
-2. **Learn something new.** Read a [short lesson](docs/screenshots/lesson.png), then answer from memory. As you build a streak, questions progress from multiple choice to [written answers](docs/screenshots/written-answer.png) and practical scenarios.
+2. **Learn something new.** Read a [short lesson](docs/screenshots/lesson.png), then answer from memory. As you answer correctly, questions progress from multiple choice to [written answers](docs/screenshots/written-answer.png) and practical scenarios.
 3. **Check your answer.** ARL scores multiple choice locally. For written answers, compare your response with the key points and rate how much you covered. Each score sets the next review date.
 
 By default, ARL introduces up to three new concepts per day across all courses. The first graded answer on a new concept counts toward that limit. You can always study directly from the map, even after you reach the limit.
 
 ## Courses
 
-The ClickHouse course includes 21 core concepts, 10 practical scenarios and 135 questions. The material is still in draft. Each question links to its source for verification.
+The ClickHouse course covers database fundamentals, storage, distributed architecture, performance and operations. A sixth section puts those skills to work in practical scenarios. The 21 lessons, 10 scenarios and 135 questions are drafts with source links.
 
-Courses are defined in YAML, separate from the scheduling and grading code. To adapt ARL to another subject, see the [course format](ARCHITECTURE.md#course-format) and [example lesson](courses/clickhouse/content/s1.what-is-clickhouse.yaml). The interface currently opens the first course by title.
+Courses are defined in YAML, separate from the scheduling and grading code. To adapt ARL to another subject, see the [course format](ARCHITECTURE.md#course-format) and [example lesson](courses/clickhouse/content/clickhouse.introduction.yaml). The interface currently opens the first course by title.
 
 ## Configuration
 
@@ -56,7 +56,9 @@ ARL is designed for one local learner and has no sign-in. Keep it on a trusted n
 | `DAILY_NEW_CAP` | `3` | New concepts per day in automatic sessions |
 | `ALLOW_UNREVIEWED` | `true` | Keep enabled to use the bundled draft questions |
 | `LLM_PROVIDER` | `none` | Self-grade or choose `openai`, `gemini` or `ollama` |
-| `DB_PATH` | `data/arl.db` | SQLite database location |
+| `DB_PATH` | `data/learning.db` | SQLite database location |
+
+Upgrading from the original course? ARL starts fresh in `data/learning.db` and leaves `data/arl.db` untouched. Update `DB_PATH` in your local `.env` to match. If you used a custom path, choose a new file.
 
 If you enable an AI grader, it receives the question, grading criteria and your written answer. You can self-grade if the provider fails.
 
@@ -76,12 +78,12 @@ See [Architecture](ARCHITECTURE.md) for the scheduler, data model and content re
 
 ## Acknowledgements
 
-The course draws on the [ClickHouse documentation](https://clickhouse.com/docs) and [Altinity's training outline](https://altinity.com/clickhouse-training/). Piotr Wozniak's [SM-2 algorithm](https://super-memory.org/english/ol/sm2.htm) inspired the review scheduler.
+The course draws on the [ClickHouse documentation](https://clickhouse.com/docs). [Altinity's training outline](https://altinity.com/clickhouse-training/) informed an earlier syllabus. Piotr Wozniak's [SM-2 algorithm](https://super-memory.org/english/ol/sm2.htm) inspired the review scheduler.
 
 ARL is independent. Neither ClickHouse, Inc. nor Altinity sponsors or endorses this project.
 
 ## License
 
-ARL's application code is [MIT licensed](LICENSE). See [Attributions](ATTRIBUTIONS.md) for course sources and reuse terms.
+ARL's application code is [MIT licensed](LICENSE). See the [course license](courses/clickhouse/LICENSE.md) and [attributions](ATTRIBUTIONS.md) for sources and reuse terms.
 
 ClickHouse is a registered trademark of ClickHouse, Inc. [https://clickhouse.com/](https://clickhouse.com/)

@@ -6,8 +6,8 @@ import { loadCourses, shuffleOptions } from '../src/content';
 
 const coursesDir = path.resolve(import.meta.dir, '../../courses');
 const [course] = loadCourses(coursesDir);
-const scenario = course.concepts.filter((c) => c.sessionId === 's5');
-const core = course.concepts.filter((c) => c.sessionId !== 's5');
+const scenario = course.concepts.filter((c) => c.gate === 'mastery');
+const core = course.concepts.filter((c) => c.gate !== 'mastery');
 
 describe('the bundled ClickHouse course', () => {
   test('every one of the 31 concepts has content', () => {
@@ -58,6 +58,7 @@ describe('the bundled ClickHouse course', () => {
 
   test('question ids and prompts are unique', () => {
     const all = course.concepts.flatMap((c) => c.questions);
+    expect(all).toHaveLength(135);
     expect(new Set(all.map((q) => q.id)).size).toBe(all.length);
     expect(new Set(all.map((q) => q.prompt)).size).toBe(all.length);
   });
@@ -91,23 +92,23 @@ describe('content validation reports the file and field', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'arl-'));
     mkdirSync(path.join(dir, 'c', 'content'), { recursive: true });
     writeFileSync(path.join(dir, 'c', 'curriculum.yaml'), 'course: {id: c, title: C}\nsessions:\n  - id: s\n    title: S\n    topics: [{id: t, title: T}]\n');
-    writeFileSync(path.join(dir, 'c', 'content', 's.t.yaml'), content);
+    writeFileSync(path.join(dir, 'c', 'content', 'c.t.yaml'), content);
     return dir;
   }
   test('rejects an mcq whose answer index is out of range', () => {
-    const dir = tmpCourse('concept: s.t\nquestions:\n  - {id: q, type: mcq, prompt: p, options: [a, b], answer: 5}\n');
+    const dir = tmpCourse('concept: c.t\nquestions:\n  - {id: q, type: mcq, prompt: p, options: [a, b], answer: 5}\n');
     expect(() => loadCourses(dir)).toThrow(/valid option index/);
   });
   test('rejects a written question without key points', () => {
-    const dir = tmpCourse('concept: s.t\nquestions:\n  - {id: q, type: free_text, prompt: p}\n');
+    const dir = tmpCourse('concept: c.t\nquestions:\n  - {id: q, type: free_text, prompt: p}\n');
     expect(() => loadCourses(dir)).toThrow(/key_points/);
   });
   test('rejects content for a concept that is not in the curriculum', () => {
-    const dir = tmpCourse('concept: s.unknown\nquestions: []\n');
+    const dir = tmpCourse('concept: c.unknown\nquestions: []\n');
     expect(() => loadCourses(dir)).toThrow(/not in curriculum/);
   });
   test('rejects duplicate question ids', () => {
-    const dir = tmpCourse('concept: s.t\nquestions:\n  - {id: q, type: free_text, prompt: p, key_points: [a]}\n  - {id: q, type: free_text, prompt: p2, key_points: [a]}\n');
+    const dir = tmpCourse('concept: c.t\nquestions:\n  - {id: q, type: free_text, prompt: p, key_points: [a]}\n  - {id: q, type: free_text, prompt: p2, key_points: [a]}\n');
     expect(() => loadCourses(dir)).toThrow(/duplicate id/);
   });
 });

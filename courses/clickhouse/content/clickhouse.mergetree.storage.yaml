@@ -1,0 +1,83 @@
+# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
+concept: clickhouse.mergetree.storage
+learn:
+  source_urls:
+    - https://clickhouse.com/docs/concepts/core-concepts/parts
+    - https://clickhouse.com/docs/concepts/core-concepts/primary-indexes
+  reviewed: false
+  summary: |
+    Imagine a table of parcel scans sorted by (depot, scan_time). When ClickHouse writes a block of
+    scans to MergeTree, it sorts the rows and builds one or more immutable parts. A part holds
+    compressed column data and its own metadata, including checksums and a sparse primary index.
+
+    To find parcels scanned at one depot yesterday, ClickHouse can rule out ranges of rows before
+    reading their data. Each index entry marks the start of a range called a granule. The usual
+    index_granularity setting is 8192 rows. Large rows can lead to smaller granules.
+
+    Check system.parts with active = 1 to see the parts currently used for reads. A stream of tiny
+    writes creates more parts for the server to manage than the same data sent in batches.
+questions:
+  - id: q1
+    type: mcq
+    difficulty: 1
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/core-concepts/parts
+    prompt: What does an INSERT into a MergeTree table create on disk?
+    options:
+      - A new immutable data part
+      - A new row appended to one big table file
+      - A change to the oldest existing part
+      - A temporary file that is removed when the query ends
+    answer: 0
+    explanation: An insert writes new immutable parts. Existing parts stay in place until background work replaces them.
+  - id: q2
+    type: mcq
+    difficulty: 2
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/core-concepts/parts
+    prompt: In what order are the rows stored inside a data part?
+    options:
+      - Sorted by the table's sorting key (ORDER BY)
+      - In the order they arrived
+      - Randomly, to spread load
+      - Alphabetically by column name
+    answer: 0
+    explanation: Rows are sorted by the sorting key before the sparse primary index is generated.
+  - id: q3
+    type: mcq
+    difficulty: 2
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/core-concepts/primary-indexes
+    prompt: By default, how many rows does one granule cover?
+    options:
+      - "8192"
+      - "1024"
+      - "65536"
+      - "1"
+    answer: 0
+    explanation: The primary index references blocks of 8192 rows called granules, controlled by index_granularity.
+  - id: q4
+    type: free_text
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/core-concepts/parts
+    prompt: Walk through what ClickHouse does when it processes an INSERT into a MergeTree table.
+    key_points:
+      - ClickHouse sorts the batch using ORDER BY and builds a sparse index over the resulting granules
+      - The sorted data is split into columns
+      - Each column is compressed
+      - The compressed column files and the index are written into a new directory, which forms a new data part
+  - id: q5
+    type: application
+    difficulty: 4
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/core-concepts/parts
+    prompt: >-
+      A colleague inserts one row at a time into a MergeTree table and notices the number of parts keeps growing
+      and the server is busy with background merges. Using what you know about parts, explain why and what you
+      would recommend.
+    key_points:
+      - Frequent small synchronous inserts create many small parts
+      - Background merges have to keep combining those parts, which adds overhead
+      - Recommend inserting in bulk (for example thousands of rows at once) or using asynchronous inserts so ClickHouse buffers rows into fewer parts
+      - The part count can be checked in system.parts

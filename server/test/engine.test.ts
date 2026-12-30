@@ -30,9 +30,9 @@ describe('content', () => {
     expect(new Set(course.concepts.map((c) => c.id)).size).toBe(31);
   });
 
-  test('flattenCurriculum keeps subtopic ids nested under their topic', () => {
-    const doc = { sessions: [{ id: 's', title: 'S', topics: [{ id: 't', title: 'T', subtopics: [{ id: 'x', title: 'X' }] }, { id: 'u', title: 'U' }] }] };
-    expect(flattenCurriculum(doc).map((c) => c.id)).toEqual(['s.t.x', 's.u']);
+  test('flattenCurriculum uses the course and leaf keys for nested and flat concepts', () => {
+    const doc = { course: { id: 'demo' }, sessions: [{ id: 's', title: 'S', topics: [{ id: 't', title: 'T', subtopics: [{ id: 'x', title: 'X' }] }, { id: 'u', title: 'U' }] }] };
+    expect(flattenCurriculum(doc).map((c) => c.id)).toEqual(['demo.x', 'demo.u']);
   });
 
   test('unreviewed content is hidden unless allowed', () => {
@@ -46,7 +46,7 @@ describe('session flow', () => {
   test('a new learner starts with the first concept, learn step first', () => {
     const item: any = engine.nextItem('clickhouse', 'u');
     expect(item.kind).toBe('new');
-    expect(item.concept.id).toBe('s1.what-is-clickhouse');
+    expect(item.concept.id).toBe('clickhouse.introduction');
     expect(item.learn.summary.length).toBeGreaterThan(20);
     expect(item.question.type).toBe('mcq');
     expect(item.question.answer).toBeUndefined(); // answers are never sent to the client
@@ -60,11 +60,11 @@ describe('session flow', () => {
     const dash = engine.dashboard('clickhouse', 'u');
     expect(dash.sessions[0].concepts[0].status).toBe('learning');
     const second: any = engine.nextItem('clickhouse', 'u');
-    expect(second.concept.id).toBe('s1.getting-to-know');
+    expect(second.concept.id).toBe('clickhouse.first-queries');
     now += 4 * DAY; // an easy first answer is scheduled 3 days out
     const due: any = engine.nextItem('clickhouse', 'u');
     expect(due.kind).toBe('review');
-    expect(due.concept.id).toBe('s1.what-is-clickhouse');
+    expect(due.concept.id).toBe('clickhouse.introduction');
   });
 
   test('the daily cap on new concepts is enforced', async () => {
@@ -79,8 +79,8 @@ describe('session flow', () => {
   });
 
   test('free-text without an LLM asks for self-grading, then records it', async () => {
-    const item: any = engine.nextItem('clickhouse', 'u', 's1.what-is-clickhouse');
-    const free = db.query("SELECT id FROM questions WHERE concept_id = ? AND type = 'free_text' LIMIT 1").get('s1.what-is-clickhouse') as { id: string };
+    const item: any = engine.nextItem('clickhouse', 'u', 'clickhouse.introduction');
+    const free = db.query("SELECT id FROM questions WHERE concept_id = ? AND type = 'free_text' LIMIT 1").get('clickhouse.introduction') as { id: string };
     const first: any = await engine.answer('u', { questionId: free.id, text: 'columns are stored together' });
     expect(first.needsSelfGrade).toBe(true);
     expect(first.reason).toBe('no_grader');
@@ -137,7 +137,7 @@ describe('entrance test', () => {
     const step = await takePlacement(1);
     expect(step.result.filter((r: any) => r.level === 'known').length).toBe(21); // scenario session is not part of the test
     const dash = engine.dashboard('clickhouse', 'u');
-    expect(dash.sessions[0].concepts.find((c: any) => c.id === 's1.what-is-clickhouse').status).toBe('review');
+    expect(dash.sessions[0].concepts.find((c: any) => c.id === 'clickhouse.introduction').status).toBe('review');
     expect(dash.summary.hasPlacement).toBe(true);
     expect(dash.summary.newToday).toBe(0);
     expect(engine.nextItem('clickhouse', 'u').kind).toBe('new');
@@ -158,7 +158,7 @@ describe('entrance test', () => {
   });
 
   test('a placement retake preserves an existing session introduction', async () => {
-    await engine.answer('u', { questionId: 's1.what-is-clickhouse.q1', choice: null });
+    await engine.answer('u', { questionId: 'clickhouse.introduction.q1', choice: null });
     now += 60_000;
     await takePlacement(1);
     await takePlacement(1);
@@ -204,14 +204,14 @@ describe('daily allowance', () => {
 
   test('local midnight resets the allowance and practising an older concept does not spend it', async () => {
     now = new Date(2026, 11, 19, 23, 59, 59, 999).getTime();
-    const questionId = 's1.what-is-clickhouse.q1';
+    const questionId = 'clickhouse.introduction.q1';
     await engine.answer('u', { questionId, choice: correctChoice(questionId) });
     expect(summary().newToday).toBe(1);
     now += 1;
     expect(summary().newToday).toBe(0);
     await engine.answer('u', { questionId, choice: null });
     expect(summary().newToday).toBe(0);
-    await engine.answer('u', { questionId: 's1.getting-to-know.q1', choice: null });
+    await engine.answer('u', { questionId: 'clickhouse.first-queries.q1', choice: null });
     expect(summary().newToday).toBe(1);
     now -= 1;
     expect(summary().newToday).toBe(1); // exclude the introduction at tomorrow's midnight
@@ -219,7 +219,7 @@ describe('daily allowance', () => {
 
   test('a failed attempt insert rolls back the introduction', async () => {
     db.exec("CREATE TRIGGER reject_attempt BEFORE INSERT ON attempts BEGIN SELECT RAISE(ABORT, 'rejected'); END");
-    await expect(engine.answer('u', { questionId: 's1.what-is-clickhouse.q1', choice: null })).rejects.toThrow('rejected');
+    await expect(engine.answer('u', { questionId: 'clickhouse.introduction.q1', choice: null })).rejects.toThrow('rejected');
     expect(summary().newToday).toBe(0);
     expect(engine.nextItem('clickhouse', 'u').kind).toBe('new');
   });
@@ -228,11 +228,11 @@ describe('daily allowance', () => {
 describe('mastery gate for the scenario capstone', () => {
   test('scenarios stay locked until every earlier concept is in review, then unlock in order', async () => {
     const dash0 = engine.dashboard('clickhouse', 'u');
-    const scenarios = () => engine.dashboard('clickhouse', 'u').sessions[4].concepts;
+    const scenarios = () => engine.dashboard('clickhouse', 'u').sessions.at(-1).concepts;
     expect(scenarios()[0].unlocked).toBe(false);
     expect(engine.dashboard('clickhouse', 'u').summary.newAvailable).toBe(1);
 
-    const core = dash0.sessions.slice(0, 4).flatMap((s: any) => s.concepts) as { id: string }[];
+    const core = dash0.sessions.slice(0, -1).flatMap((s: any) => s.concepts) as { id: string }[];
     for (const c of core) {
       // two correct answers on separate days take a concept to "review"
       for (let round = 0; round < 2; round++) {
@@ -244,19 +244,19 @@ describe('mastery gate for the scenario capstone', () => {
     const sc = scenarios();
     expect(sc[0].unlocked).toBe(true);
     expect(sc[1].unlocked).toBe(false); // chained: finish the first scenario before the next
-    const states = engine.dashboard('clickhouse', 'u').sessions.slice(0, 4).flatMap((s: any) => s.concepts).map((c: any) => c.status);
+    const states = engine.dashboard('clickhouse', 'u').sessions.slice(0, -1).flatMap((s: any) => s.concepts).map((c: any) => c.status);
     expect(states.every((s: string) => s === 'review')).toBe(true);
   });
 
   test('"Study anyway" opens a locked scenario, which has no learn step', () => {
-    const item: any = engine.nextItem('clickhouse', 'u', 's5.too-many-parts');
+    const item: any = engine.nextItem('clickhouse', 'u', 'clickhouse.scenario.too-many-parts');
     expect(item.kind).toBe('new');
     expect(item.learn).toBeNull();
     expect(['mcq', 'application']).toContain(item.question.type);
   });
 
   test('mature reviews switch to scenario (application) questions', async () => {
-    const id = 's1.mergetree.how-data-is-stored';
+    const id = 'clickhouse.mergetree.storage';
     for (let i = 0; i < 5; i++) {
       const item: any = engine.nextItem('clickhouse', 'u', id);
       await engine.answer('u', { questionId: item.question.id, choice: item.question.type === 'mcq' ? correctChoice(item.question.id) : undefined, text: 'x', selfScore: 1 });

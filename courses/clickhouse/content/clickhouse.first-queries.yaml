@@ -1,0 +1,72 @@
+# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
+concept: clickhouse.first-queries
+learn:
+  source_urls:
+    - https://clickhouse.com/docs/get-started/setup/self-managed/quick-install
+    - https://clickhouse.com/docs/get-started/quickstarts/creating-tables
+    - https://clickhouse.com/docs/concepts/features/security/network-ports
+  reviewed: false
+  summary: |
+    Connect to a local server with clickhouse-client and run SELECT 1 to check the connection. The
+    native client normally uses port 9000. An HTTP client usually connects to port 8123. Check the
+    protocol, listening address and firewall if one works and the other fails. Override port settings
+    from config.xml in a file under config.d.
+
+    To count parcel scans by depot, first run CREATE DATABASE lab. Then create a table with CREATE TABLE
+    lab.scans (depot UInt16, scan_time DateTime) ENGINE = MergeTree ORDER BY (depot, scan_time). ENGINE
+    selects how ClickHouse stores the rows. ORDER BY puts scans from the same depot next to one another
+    within each part.
+
+    Run INSERT INTO lab.scans VALUES (7, now()), (7, now()), (8, now()). Then try SELECT depot, count()
+    FROM lab.scans GROUP BY depot. On a new table, depot 7 has two scans and depot 8 has one. In a real
+    feed, batch small writes to reduce the number of parts.
+questions:
+  - id: q1
+    type: mcq
+    difficulty: 1
+    reviewed: false
+    source_url: https://clickhouse.com/docs/get-started/quickstarts/creating-tables
+    prompt: Which clause explicitly selects MergeTree when creating a table?
+    options:
+      - ENGINE
+      - PARTITION OF
+      - TABLESPACE
+      - CLUSTERED INDEX
+    answer: 0
+    explanation: ENGINE = MergeTree selects the storage engine explicitly. A server can also supply a default engine.
+  - id: q2
+    type: mcq
+    difficulty: 2
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/features/security/network-ports
+    prompt: Which default ports do the native protocol (clickhouse-client) and the HTTP interface use?
+    options:
+      - 9000 for native, 8123 for HTTP
+      - 8123 for native, 9000 for HTTP
+      - 9009 for native, 8443 for HTTP
+      - 2181 for native, 9181 for HTTP
+    answer: 0
+    explanation: 9000 is the native (TCP) protocol port and 8123 the HTTP port; 9009 is for inter-server communication.
+  - id: q3
+    type: free_text
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/get-started/quickstarts/creating-tables
+    prompt: You have just installed ClickHouse. Describe how you would create a database and a first table, load some rows and query them, and what to keep in mind about inserts.
+    key_points:
+      - Connect with clickhouse-client and create a database with CREATE DATABASE
+      - Create the table with an ENGINE clause, normally MergeTree, with an ORDER BY or PRIMARY KEY
+      - Load rows with INSERT INTO and check them with a normal SELECT
+      - Batch small inserts to reduce the number of new data parts and the work needed to merge them
+  - id: q4
+    type: application
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/features/security/network-ports
+    prompt: >-
+      A new analyst can reach ClickHouse over HTTP from a notebook, but their native driver cannot connect.
+      What would you check first, and where would you change a port if you had to?
+    key_points:
+      - The native protocol uses port 9000 by default and HTTP uses 8123, so the driver and the notebook use different ports
+      - Check which interface and port the driver is configured for, and whether that port is reachable (firewall, listen address)
+      - Ports are set in config.xml; customise them with a file in config.d rather than editing config.xml

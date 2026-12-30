@@ -1,0 +1,42 @@
+# DRAFT scenario: grounded in the docs pages named in each source_url, not yet reviewed.
+concept: clickhouse.scenario.cluster-design
+questions:
+  - id: q1
+    type: mcq
+    difficulty: 3
+    reviewed: false
+    source_url: https://clickhouse.com/docs/engines/table-engines/mergetree-family/replication
+    prompt: A customer asks whether adding replicas will spread their data across more servers for capacity. What is the accurate answer?
+    options:
+      - Replication copies data for availability and does not depend on sharding; capacity comes from sharding
+      - Yes, every replica stores a different slice of the data
+      - Replicas replace the need for Keeper
+      - Replication only works inside one server
+    answer: 0
+    explanation: Replication duplicates data; sharding splits it. They are independent.
+  - id: q2
+    type: application
+    difficulty: 4
+    reviewed: false
+    source_url: https://clickhouse.com/docs/engines/table-engines/special/distributed
+    prompt: >-
+      A customer wants a self-managed cluster with two shards of two replicas each, queried through one table name.
+      Describe the building blocks you would set up.
+    key_points:
+      - A cluster definition with the same shards and replicas on every host
+      - ReplicatedMergeTree tables created ON CLUSTER with shard and replica macros in a unique Keeper path
+      - A Keeper ensemble for replica metadata and distributed DDL
+      - A Distributed table over the local tables with a sharding_key, and internal_replication=true on the shards
+  - id: q3
+    type: application
+    difficulty: 5
+    reviewed: false
+    source_url: https://clickhouse.com/docs/concepts/features/operations/insert/inserting-data
+    prompt: >-
+      The customer will ingest from many application servers. How do you advise them to write data into the cluster,
+      and what do you tell them about durability?
+    key_points:
+      - Prefer inserting directly into the local replicated tables, balancing across nodes on the client, with internal_replication=true
+      - Inserting through a Distributed table also works, and by default it stores data first and sends it to shards in the background
+      - Replication is asynchronous, so data written to only one replica can be lost if that server is lost
+      - insert_quorum makes an insert wait for several replicas to confirm
