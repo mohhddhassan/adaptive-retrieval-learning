@@ -2,85 +2,115 @@
 concept: clickhouse.integrations
 learn:
   source_urls:
-    - https://clickhouse.com/docs/reference/engines/table-engines/integrations
+    - https://clickhouse.com/docs/reference/engines/table-engines/integrations/postgresql
+    - https://clickhouse.com/docs/reference/functions/table-functions/postgresql
     - https://clickhouse.com/docs/reference/functions/table-functions/s3
+    - https://clickhouse.com/docs/reference/engines/table-engines/integrations/s3queue
     - https://clickhouse.com/docs/reference/engines/table-engines/integrations/materialized-postgresql
   reviewed: false
   summary: |
-    An order report needs a product name that lives in PostgreSQL. For an occasional lookup, define a
-    PostgreSQL engine table in ClickHouse and join it to the orders. Reading that table sends work to
-    PostgreSQL. The engine also supports inserts into the remote table. A slow or unavailable source can
-    affect the report.
+    Imagine a report joining parcel events in ClickHouse to product names in PostgreSQL. Use the
+    postgresql() table function for an occasional lookup or define a PostgreSQL engine table
+    called products. Join on product_id in either case. The named table saves the connection and
+    table mapping. The data stays in PostgreSQL, where a suitably authorised user can SELECT from
+    or INSERT into the underlying table.
 
-    For a one-off look at Parquet files, use s3() in a SELECT. If the team runs the same report every
-    hour, consider copying the relevant rows into MergeTree with INSERT INTO ... SELECT. Batch the
-    writes and decide how often to refresh the copy.
+    A slow network or a busy source database can delay a remote join. If reports put too much load
+    on PostgreSQL, refresh a local copy. For a small catalogue, a snapshot every ten minutes that
+    takes two minutes to publish leaves three minutes of margin against a fifteen-minute target.
+    Monitor the age of the data and account for failures. Another option is change data capture
+    (CDC), which streams changes. Check replication lag. The MaterializedPostgreSQL table engine
+    is experimental.
 
-    For a continuous feed, S3Queue can pick up arriving objects while the Kafka and RabbitMQ engines
-    consume messages. A materialized view can send incoming rows to a local table. For PostgreSQL, the
-    experimental MaterializedPostgreSQL engine starts with a snapshot and follows changes. Check its
-    limitations before choosing it for a workload.
+    For a quick look at Parquet files in S3, query s3() directly in a SELECT or use an S3 engine
+    table. Repeated scans may justify a local MergeTree copy. Load selected rows in batches with
+    INSERT INTO ... SELECT. For immutable files, track which object keys were loaded. If a load
+    fails halfway, a retry must avoid appending rows already written. For small datasets,
+    replacing a complete snapshot can be simpler.
+
+    For continuous ingestion, attach a materialized view to S3Queue to send rows from newly
+    arriving objects to the destination table. A plain S3 table reads on demand. Kafka and
+    RabbitMQ engines consume messages from their respective brokers.
 questions:
   - id: q1
     type: mcq
     difficulty: 1
     reviewed: false
-    source_url: https://clickhouse.com/docs/reference/engines/table-engines/integrations
-    prompt: What does the PostgreSQL table engine allow?
+    source_url: https://clickhouse.com/docs/reference/engines/table-engines/integrations/postgresql
+    prompt: >-
+      With the necessary permissions, which pair of operations does the PostgreSQL table engine
+      support on a remote base table?
     options:
-      - Reading from and inserting into a PostgreSQL table through ClickHouse
-      - Only one-time exports of data
-      - Running PostgreSQL stored procedures
-      - Replacing Keeper with PostgreSQL
-    answer: 0
-    explanation: The remote table remains in PostgreSQL. ClickHouse forwards reads and writes to it.
+      - SELECT and UPDATE
+      - SELECT and DELETE
+      - SELECT and INSERT
+      - INSERT and UPDATE
+    answer: 2
+    explanation: >-
+      The engine reads from and inserts into a table in PostgreSQL. The remote server still holds
+      the data.
   - id: q2
     type: mcq
     difficulty: 2
     reviewed: false
-    source_url: https://clickhouse.com/docs/reference/engines/table-engines/integrations
-    prompt: Which task is S3Queue designed for?
+    source_url: https://clickhouse.com/docs/reference/engines/table-engines/integrations/s3queue
+    prompt: >-
+      New Parquet files arrive in S3 throughout the day. Which table engine can feed them into a
+      materialized view as they arrive, without an external scheduler?
     options:
-      - Ingesting files as they arrive in an S3 bucket
-      - It is the same engine under another name
-      - It only exports data
-      - It stores backups
-    answer: 0
-    explanation: S3Queue watches object storage for new files. Kafka and RabbitMQ consume messages from brokers.
+      - S3
+      - S3Queue
+      - Kafka
+      - RabbitMQ
+    answer: 1
+    explanation: >-
+      S3Queue tracks incoming objects. A materialized view attached to the queue can write the
+      incoming rows into a destination table.
   - id: q3
     type: mcq
     difficulty: 2
     reviewed: false
-    source_url: https://clickhouse.com/docs/reference/engines/table-engines/integrations
-    prompt: What makes a PostgreSQL engine table convenient for repeated lookups?
+    source_url: https://clickhouse.com/docs/reference/engines/table-engines/integrations/postgresql
+    prompt: >-
+      You define a ClickHouse table named products with the PostgreSQL engine. What does a later
+      SELECT from products reuse?
     options:
-      - Queries can reuse a table name with the connection already defined
-      - It is always faster than local MergeTree tables
-      - It copies the data into ClickHouse automatically
-      - It needs no configuration at all
-    answer: 0
-    explanation: The table definition stores the connection details. A SELECT can use the table name directly.
+      - An automatically refreshed local snapshot
+      - A cached result from the previous query
+      - A local copy created by the first lookup
+      - A named mapping to the remote table
+    answer: 3
+    explanation: >-
+      The mapping identifies the remote source and how to connect. Reusing it saves SQL setup. A
+      lookup can still depend on PostgreSQL.
   - id: q4
     type: free_text
     difficulty: 3
     reviewed: false
     source_url: https://clickhouse.com/docs/reference/functions/table-functions/s3
-    prompt: Describe two ways to analyse files sitting in S3 with ClickHouse, and when to move the data into MergeTree.
+    prompt: >-
+      You inspect Parquet files in S3 once. Later a dashboard reads them hourly. How would you
+      query them in place? When would you copy them into MergeTree, and how would you load new
+      files without duplicating rows?
     key_points:
-      - Use the s3 table function (or the S3 table engine) as the source of a SELECT and leave the data in S3
-      - Insert the result into a MergeTree table when you are ready to keep the data in ClickHouse
-      - S3Queue can be used for streaming imports
-      - Batch writes to avoid producing many small MergeTree parts
+      - Query the files in place with s3() or an S3 engine table for the initial inspection.
+      - Explain a reason for a local copy, such as repeated remote reads or a need for predictable dashboard
+        latency.
+      - Load selected rows into MergeTree with INSERT INTO ... SELECT or an equivalent bulk transfer.
+      - Avoid duplicate loads by tracking processed files and safe retries, replacing a snapshot or using another
+        sound refresh strategy.
   - id: q5
     type: application
     difficulty: 4
     reviewed: false
-    source_url: https://clickhouse.com/docs/reference/engines/table-engines/integrations
+    source_url: https://clickhouse.com/docs/reference/engines/table-engines/integrations/postgresql
     prompt: >-
-      A customer keeps reference data in PostgreSQL and event data in ClickHouse and wants to join them in queries
-      without building a pipeline first. What can you suggest, and what would you recommend for the long term?
+      Events are in ClickHouse and product names are in PostgreSQL. How can you join them without
+      a pipeline? What can slow the report down? If traffic grows, how would you keep a local copy
+      at most 15 minutes behind?
     key_points:
-      - Create a table with the PostgreSQL table engine so queries on it are proxied to the remote server and it can be used like a normal table
-      - The PostgreSQL engine supports SELECT and INSERT on the remote data
-      - For frequent queries consider a local MergeTree copy with a refresh or replication plan. MaterializedPostgreSQL is experimental
-      - Remember that each query on the proxied table is served by the external system
+      - Use the PostgreSQL table engine or the postgresql() table function as the remote source.
+      - Join the events and product rows on a shared key, such as product_id.
+      - Explain the dependency on PostgreSQL availability, network latency or source load.
+      - Keep the copy within 15 minutes of the source, for example by allowing for transfer time in a refresh
+        schedule or monitoring CDC lag.

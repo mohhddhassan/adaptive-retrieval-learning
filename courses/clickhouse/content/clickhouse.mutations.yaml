@@ -2,81 +2,120 @@
 concept: clickhouse.mutations
 learn:
   source_urls:
-    - https://clickhouse.com/docs/guides/developer/mutations
-    - https://clickhouse.com/docs/get-started/quickstarts/mutations
+    - https://clickhouse.com/docs/reference/statements/alter
+    - https://clickhouse.com/docs/reference/statements/alter/update
+    - https://clickhouse.com/docs/reference/system-tables/mutations
+    - https://clickhouse.com/docs/reference/statements/update
+    - https://clickhouse.com/docs/reference/statements/delete
+    - https://clickhouse.com/docs/reference/settings/session-settings/lightweight#lightweight_deletes_sync
   reviewed: false
   summary: |
-    A depot has been reporting the wrong city for a week. An occasional correction can use ALTER TABLE
-    scans UPDATE city = 'Madurai' WHERE depot = 7. A mutation rewrites affected data and normally runs
-    in the background. You cannot use it to change the columns that determine the primary or sorting
-    key.
+    A depot reported the wrong city. ALTER TABLE scans UPDATE city = 'Madurai' WHERE depot = 7 can
+    correct existing rows if city is an ordinary column. Columns used in the primary key, sorting
+    key or partition key cannot be changed this way. This includes scan_time if the table
+    partitions by toYYYYMM(scan_time).
 
-    For removal, ALTER TABLE scans DELETE WHERE depot = 7 schedules a mutation. A lightweight DELETE
-    FROM scans WHERE depot = 7 instead records which rows to hide. Once applied, subsequent queries skip
-    those rows without FINAL. Merges can reclaim their space later. To empty an entire table, use
-    TRUNCATE TABLE.
+    ALTER TABLE ... UPDATE and ALTER TABLE ... DELETE are mutations. By default they run in the
+    background. A small change can rewrite data across several parts, and frequent requests can
+    queue up. Check system.mutations for completion or failures.
 
-    If corrections are part of the normal write path, consider a versioned design or lightweight updates
-    where supported. Measure the cost before scheduling frequent mutations.
+    If an order status changes often, consider inserting new versions with
+    ReplacingMergeTree(version). A query needing the latest state must account for unmerged rows,
+    for example with FINAL. Lightweight UPDATE writes patch parts on supported deployments. Reads
+    may need to apply pending patches. The documentation lists this feature as beta. Check your
+    server version before choosing it.
+
+    To remove a small set of rows, consider DELETE FROM events WHERE customer_id = 17. A
+    lightweight delete masks matching rows. This can save work on Wide parts, while Compact parts
+    may need more rewriting. With the usual mutation-based delete, the command normally waits for
+    masking to finish. On one server, lightweight_deletes_sync = 1 explicitly waits for local
+    completion. At 0, the command can return while rows are still visible.
+
+    Once the mask is applied, new reads skip those rows without FINAL. With writes paused, verify
+    with SELECT count() FROM events WHERE customer_id = 17. Expect zero. A later merge can reclaim
+    space. To empty a whole table, use TRUNCATE TABLE.
 questions:
   - id: q1
     type: mcq
     difficulty: 1
     reviewed: false
-    source_url: https://clickhouse.com/docs/guides/developer/mutations
-    prompt: What are ALTER TABLE ... UPDATE and ALTER TABLE ... DELETE operations called in ClickHouse?
+    source_url: https://clickhouse.com/docs/reference/statements/alter
+    prompt: >-
+      What does ClickHouse call the changes requested by ALTER TABLE ... UPDATE and ALTER TABLE
+      ... DELETE on MergeTree?
     options:
-      - Mutations
       - Merges
+      - Mutations
       - Projections
-      - Transactions
-    answer: 0
-    explanation: Changing or deleting existing rows through ALTER TABLE is called a mutation.
+      - Reservations
+    answer: 1
+    explanation: >-
+      These commands request changes to existing data. Processing can continue in the background
+      after the command returns.
   - id: q2
     type: mcq
     difficulty: 2
     reviewed: false
-    source_url: https://clickhouse.com/docs/guides/developer/mutations
-    prompt: Which statement about updating columns with ALTER TABLE ... UPDATE is true?
+    source_url: https://clickhouse.com/docs/reference/statements/alter/update
+    prompt: >-
+      The columns are scan_time, parcel_id, city and depot. A MergeTree table uses PARTITION BY
+      toYYYYMM(scan_time) and ORDER BY (depot, parcel_id). Which column can ALTER TABLE ... UPDATE
+      change?
     options:
-      - An UPDATE mutation cannot change the primary key or the sorting key
-      - Any column can be updated, including sorting key columns
-      - Only String columns can be updated
-      - Updates are only possible on empty tables
-    answer: 0
-    explanation: Sorting key columns determine how data is laid out in parts, so they cannot be updated.
+      - scan_time
+      - parcel_id
+      - city
+      - depot
+    answer: 2
+    explanation: >-
+      The month comes from scan_time. The sorting key uses depot and parcel_id. Of these four
+      columns, only city is outside the keys.
   - id: q3
     type: mcq
     difficulty: 2
     reviewed: false
-    source_url: https://clickhouse.com/docs/get-started/quickstarts/mutations
-    prompt: What is characteristic of a lightweight delete (DELETE FROM)?
+    source_url: https://clickhouse.com/docs/reference/statements/delete
+    prompt: >-
+      After a lightweight DELETE FROM has applied its deletion mask, what does a new ordinary
+      SELECT on that server see?
     options:
-      - Rows are marked as deleted immediately and filtered from later queries, with physical cleanup happening later in the background
-      - It can only delete one row at a time
-      - It works on every table engine
-      - It rewrites all parts of the table before it returns
+      - It skips masked rows before physical cleanup.
+      - It returns masked rows until the next merge.
+      - It skips masked rows only when FINAL is used.
+      - It waits for all affected parts to be rewritten.
     answer: 0
-    explanation: Lightweight deletes are available for the MergeTree family and clean up data asynchronously.
+    explanation: >-
+      The mask hides matching rows from new reads. A later merge can reclaim storage. If execution
+      is asynchronous, the command can return before masking finishes.
   - id: q4
     type: free_text
     difficulty: 3
     reviewed: false
-    source_url: https://clickhouse.com/docs/guides/developer/mutations
-    prompt: Why are mutations not meant for frequent updates in ClickHouse, and what alternatives exist?
+    source_url: https://clickhouse.com/docs/reference/statements/alter
+    prompt: >-
+      An app runs ALTER TABLE ... UPDATE for every order status change. Why can that be costly?
+      Does the command wait for completion by default? Suggest an alternative and explain one
+      trade-off.
     key_points:
-      - ClickHouse is geared toward high-volume analytics, so mutations (ALTER ... UPDATE or DELETE) are for occasional changes to existing data
-      - By default a mutation runs asynchronously in the background, so its effect is not immediate
-      - Alternatives are deduplication (which avoids creating a mutation), lightweight updates, or lightweight deletes
+      - Changing a few rows can require rewriting affected column data across parts, generating substantial I/O.
+      - By default these mutations run in the background and can queue. Submitting a mutation does not establish
+        completion.
+      - Suggest a suitable alternative, such as versioned inserts, supported lightweight updates or batching
+        corrections.
+      - Explain a trade-off of that choice, such as resolving unmerged versions on reads, applying pending patches
+        or delaying corrections.
   - id: q5
     type: application
     difficulty: 4
     reviewed: false
-    source_url: https://clickhouse.com/docs/get-started/quickstarts/mutations
+    source_url: https://clickhouse.com/docs/reference/statements/delete
     prompt: >-
-      You must delete all rows for one customer from a large MergeTree table, and queries must stop returning them
-      right away. Which approach would you pick, and what happens behind the scenes?
+      Customer 42 has 0.1% of the rows in events, a non-replicated MergeTree table. Writes are
+      paused. Which delete would hide those rows from new queries after success while minimising
+      rewrites? Explain waiting, verification and cleanup.
     key_points:
-      - Use a lightweight delete (DELETE FROM table WHERE ...)
-      - The rows are marked as deleted immediately and filtered out of all subsequent queries
-      - The physical cleanup happens asynchronously in the background, so there is no need to wait for a merge or use FINAL
+      - Use a targeted DELETE FROM events WHERE customer_id = 42 or describe the same operation.
+      - Wait for masking on this server, using the synchronous default, lightweight_deletes_sync = 1 or an
+        equivalent completion check.
+      - Verify that a normal filtered count for customer 42 returns zero after completion, without needing FINAL.
+      - Distinguish hiding rows from reclaiming disk space during a later merge.

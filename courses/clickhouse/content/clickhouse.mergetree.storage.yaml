@@ -3,81 +3,111 @@ concept: clickhouse.mergetree.storage
 learn:
   source_urls:
     - https://clickhouse.com/docs/concepts/core-concepts/parts
+    - https://clickhouse.com/docs/concepts/core-concepts/partitions
+    - https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/mergetree
     - https://clickhouse.com/docs/concepts/core-concepts/primary-indexes
+    - https://clickhouse.com/docs/concepts/best-practices/selecting-an-insert-strategy
+    - https://clickhouse.com/docs/concepts/features/operations/insert/asyncinserts
+    - https://clickhouse.com/docs/reference/system-tables/parts
   reviewed: false
   summary: |
-    Imagine a table of parcel scans sorted by (depot, scan_time). When ClickHouse writes a block of
-    scans to MergeTree, it sorts the rows and builds one or more immutable parts. A part holds
-    compressed column data and its own metadata, including checksums and a sparse primary index.
+    A parcel service sends a batch of scans to a MergeTree table. With PARTITION BY
+    toYYYYMM(scan_time), a batch spanning two months must be split by month. A synchronous insert
+    can also produce several blocks. Each new part belongs to one partition and is immutable.
 
-    To find parcels scanned at one depot yesterday, ClickHouse can rule out ranges of rows before
-    reading their data. Each index entry marks the start of a range called a granule. The usual
-    index_granularity setting is 8192 rows. Large rows can lead to smaller granules.
+    ORDER BY (depot, scan_time) groups rows by depot inside a part, then sorts each depot's scans
+    by time. A later scan at depot 3 comes before an earlier one at depot 4. Use ORDER BY in your
+    SELECT if the result must come back in a particular order.
 
-    Check system.parts with active = 1 to see the parts currently used for reads. A stream of tiny
-    writes creates more parts for the server to manage than the same data sent in batches.
+    Unless you specify a separate primary key, MergeTree uses the sorting key. The sparse primary
+    index records key values at the start of each group of rows, called a granule. A filter on
+    depot can rule out entire ranges. The default index_granularity is 8,192 rows. With adaptive
+    granularity, the byte limit can make granules smaller. The last granule can also be short.
+
+    ClickHouse writes compressed column data, the index and metadata such as checksums into each
+    part. Wide parts store columns separately. Compact parts can store several columns in one
+    file.
+
+    One synchronous write per scan can create parts faster than background merges combine them.
+    Batch rows in the client, or let the server buffer compatible asynchronous inserts until a
+    flush. In system.parts, filter by database, table and active = 1. Compare counts by partition
+    over time under a similar load.
 questions:
   - id: q1
     type: mcq
     difficulty: 1
     reviewed: false
     source_url: https://clickhouse.com/docs/concepts/core-concepts/parts
-    prompt: What does an INSERT into a MergeTree table create on disk?
+    prompt: When a synchronous insert stores new rows in MergeTree, what does it create?
     options:
-      - A new immutable data part
-      - A new row appended to one big table file
-      - A change to the oldest existing part
-      - A temporary file that is removed when the query ends
-    answer: 0
-    explanation: An insert writes new immutable parts. Existing parts stay in place until background work replaces them.
+      - Extra rows in the newest active part
+      - One or more new immutable parts
+      - One shared data file for the whole table
+      - A replacement for the oldest active part
+    answer: 1
+    explanation: >-
+      One insert can produce several blocks or span several partitions. Each part holds rows from
+      one partition.
   - id: q2
     type: mcq
     difficulty: 2
     reviewed: false
-    source_url: https://clickhouse.com/docs/concepts/core-concepts/parts
-    prompt: In what order are the rows stored inside a data part?
+    source_url: https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/mergetree
+    prompt: >-
+      A MergeTree table uses ORDER BY (depot, scan_time). Which scan comes first in a part
+      containing these four scans from one day?
     options:
-      - Sorted by the table's sorting key (ORDER BY)
-      - In the order they arrived
-      - Randomly, to spread load
-      - Alphabetically by column name
-    answer: 0
-    explanation: Rows are sorted by the sorting key before the sparse primary index is generated.
+      - Depot 8 at 07:00
+      - Depot 7 at 10:00
+      - Depot 8 at 09:00
+      - Depot 7 at 08:00
+    answer: 3
+    explanation: >-
+      Compare depots first. Among the two rows for depot 7, the earlier time comes first. A query
+      needs its own ORDER BY to request a result order.
   - id: q3
     type: mcq
     difficulty: 2
     reviewed: false
-    source_url: https://clickhouse.com/docs/concepts/core-concepts/primary-indexes
-    prompt: By default, how many rows does one granule cover?
+    source_url: https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/mergetree
+    prompt: >-
+      With the default MergeTree index_granularity and adaptive granularity enabled, which
+      statement describes a granule?
     options:
-      - "8192"
-      - "1024"
-      - "65536"
-      - "1"
+      - It can contain up to 8,192 rows.
+      - It always contains exactly 8,192 rows.
+      - Its row limit is 65,536 by default.
+      - It holds every row in one insert block.
     answer: 0
-    explanation: The primary index references blocks of 8192 rows called granules, controlled by index_granularity.
+    explanation: >-
+      The default row limit is 8,192. A byte limit can shorten a granule when rows are wide. The
+      final granule in a part can also be smaller.
   - id: q4
     type: free_text
     difficulty: 3
     reviewed: false
-    source_url: https://clickhouse.com/docs/concepts/core-concepts/parts
-    prompt: Walk through what ClickHouse does when it processes an INSERT into a MergeTree table.
+    source_url: https://clickhouse.com/docs/concepts/core-concepts/partitions
+    prompt: >-
+      One insert block contains January and February scans from the same year. The table uses
+      PARTITION BY toYYYYMM(scan_time) and ORDER BY (depot, scan_time). Describe how ClickHouse
+      groups, sorts, indexes and stores the rows.
     key_points:
-      - ClickHouse sorts the batch using ORDER BY and builds a sparse index over the resulting granules
-      - The sorted data is split into columns
-      - Each column is compressed
-      - The compressed column files and the index are written into a new directory, which forms a new data part
+      - Separate January and February. A part cannot span the two monthly partitions.
+      - Sort rows within each group by depot, then by scan time.
+      - Build a sparse primary index using key values at granule boundaries.
+      - Compress the column data before writing it to storage.
+      - Write new immutable parts with their index and metadata.
   - id: q5
     type: application
     difficulty: 4
     reviewed: false
-    source_url: https://clickhouse.com/docs/concepts/core-concepts/parts
+    source_url: https://clickhouse.com/docs/concepts/best-practices/selecting-an-insert-strategy
     prompt: >-
-      A colleague inserts one row at a time into a MergeTree table and notices the number of parts keeps growing
-      and the server is busy with background merges. Using what you know about parts, explain why and what you
-      would recommend.
+      A scanner sends one synchronous insert per row to the same partition. The active part count
+      keeps rising and merges are busy. Why is this happening, what would you change, and how
+      would you check the result?
     key_points:
-      - Frequent small synchronous inserts create many small parts
-      - Background merges have to keep combining those parts, which adds overhead
-      - Recommend inserting in bulk (for example thousands of rows at once) or using asynchronous inserts so ClickHouse buffers rows into fewer parts
-      - The part count can be checked in system.parts
+      - Frequent small synchronous writes create many small parts.
+      - Background merges must consolidate them. New parts can arrive faster than merges finish.
+      - Batch rows in the client or enable server-side buffering with asynchronous inserts.
+      - Track active parts for the same table and partition in system.parts over time under comparable load.

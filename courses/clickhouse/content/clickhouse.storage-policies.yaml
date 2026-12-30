@@ -2,83 +2,117 @@
 concept: clickhouse.storage-policies
 learn:
   source_urls:
+    - https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/mergetree
     - https://clickhouse.com/docs/reference/system-tables/storage_policies
+    - https://clickhouse.com/docs/reference/system-tables/disks
+    - https://clickhouse.com/docs/reference/system-tables/tables
     - https://clickhouse.com/docs/concepts/features/backup-restore/local-disk
   reviewed: false
   summary: |
-    Storage is configured in the server configuration, in a storage_configuration section placed in a file under
-    config.d. It has two parts: disks, where each disk has a name and a path (or an object-storage definition), and
-    policies, where each policy lists volumes, and each volume lists its disks. A policy can also set move_factor,
-    the free-space fraction that triggers moves to the next volume (default 0.1).
+    On a self-managed server, define named disks under storage_configuration in a config.d file. A
+    storage policy lists volumes in priority order. Each volume contains one or more disks. For a
+    two-tier policy called tiered, put an SSD in the hot volume first and an HDD in the cold
+    volume second.
 
-    A table uses a policy through SETTINGS storage_policy = 'policy_name'. system.storage_policies shows each
-    policy with its volumes, volume priority, disks, move_factor and max_data_part_size. When an INSERT creates a
-    part, ClickHouse tries the rules in order and picks the first one that matches and has room; if no disk meets the
-    threshold, the insert fails with NOT_ENOUGH_SPACE. A TTL move rule that is already in the past for the inserted
-    rows applies right away, unless perform_ttl_move_on_insert is turned off on the destination volume.
+    Use SETTINGS storage_policy = 'tiered' when creating a MergeTree table. Verify the assignment
+    with SHOW CREATE TABLE or the storage_policy column in system.tables. Look up volume
+    priorities, disk names and part size limits in system.storage_policies. For existing parts,
+    check disk_name in system.parts with active = 1.
 
-    Backups use the same disk definitions: a disk used as a backup destination must be listed in the backups
-    section as an allowed disk. An S3 disk used for BACKUP and RESTORE should not also be used for MergeTree data.
+    For ordinary inserts, a disk must have room for the reservation and the volume must allow that
+    part size. In system.disks, unreserved_space excludes space reserved by ongoing writes and
+    merges. Allow for keep_free_space too. A volume's max_data_part_size can exclude a large part
+    even on an empty disk. If no destination qualifies, NOT_ENOUGH_SPACE can result. Free usable
+    space or review the size limit with the intended tier layout in mind.
+
+    Low free space can trigger moves to the next volume via move_factor. To move older parts, use
+    a rule such as TTL scan_time + INTERVAL 30 DAY TO VOLUME 'cold'. The whole part must qualify.
+    Already eligible parts can go directly to the target at insert time if
+    perform_ttl_move_on_insert is enabled.
+
+    For BACKUP to a named Disk destination, define the disk and include its name in
+    backups.allowed_disk. A table's storage policy alone does not grant backup access.
 questions:
   - id: q1
     type: mcq
     difficulty: 1
     reviewed: false
     source_url: https://clickhouse.com/docs/reference/system-tables/storage_policies
-    prompt: Which system table shows the storage policies and volumes defined in the server configuration?
+    prompt: >-
+      Which system table lists the volumes in each storage policy and the disks assigned to them?
     options:
+      - system.disks
+      - system.merge_tree_settings
+      - system.parts
       - system.storage_policies
-      - system.settings
-      - system.zookeeper
-      - system.mutations
-    answer: 0
-    explanation: It lists policies with their volumes, disks, move_factor and part size limits.
+    answer: 3
+    explanation: >-
+      system.storage_policies reports configured volumes and disks. system.disks reports
+      individual disks, while system.parts shows where existing parts reside.
   - id: q2
     type: mcq
     difficulty: 2
     reviewed: false
     source_url: https://clickhouse.com/docs/reference/system-tables/storage_policies
-    prompt: What is the hierarchy inside a storage policy?
+    prompt: >-
+      Which order describes a MergeTree storage configuration, from the outermost group to the
+      storage device?
     options:
-      - A policy contains volumes, and each volume contains disks
-      - A policy contains tables, and each table contains disks
-      - A disk contains policies, and each policy contains volumes
-      - A volume contains policies, and each policy contains parts
+      - Policy, then volume, then disk
+      - Volume, then policy, then disk
+      - Policy, then disk, then volume
+      - Volume, then disk, then policy
     answer: 0
-    explanation: Disks are defined first, then policies group them into ordered volumes.
+    explanation: >-
+      A policy specifies volumes in priority order. Each volume contains one or more disks.
   - id: q3
     type: mcq
     difficulty: 3
     reviewed: false
     source_url: https://clickhouse.com/docs/concepts/features/backup-restore/local-disk
-    prompt: What must be configured before a disk can be used as a backup destination?
+    prompt: >-
+      On a self-managed server, the disk archive is already defined and writable. Which backup
+      configuration entry permits BACKUP TABLE events TO Disk('archive', ...) to use that disk?
     options:
-      - The disk must be listed as an allowed disk in the backups section of the configuration
-      - The disk must have move_factor set to 1
-      - The disk must be the first volume of every policy
-      - Nothing; any disk works automatically
-    answer: 0
-    explanation: Backup destinations are restricted to disks named in the backups allowed_disk configuration.
+      - Add archive to backups.allowed_path
+      - Add archive to backups.allowed_disk
+      - Add archive to the default storage policy
+      - Add archive to the table's cold volume
+    answer: 1
+    explanation: >-
+      Add archive to the allowed_disk entries under backups. Defining a disk and permitting it as
+      a backup target are separate steps.
   - id: q4
     type: free_text
     difficulty: 3
     reviewed: false
-    source_url: https://clickhouse.com/docs/reference/system-tables/storage_policies
-    prompt: Describe how you configure a hot and a cold tier and attach it to a table.
+    source_url: https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/mergetree
+    prompt: >-
+      On a self-managed server, put an SSD in a hot tier and an HDD in a cold tier. Describe how
+      to define the tiers, attach the policy to a new MergeTree table, trigger movement and verify
+      the setup.
     key_points:
-      - Add a storage_configuration in a file under config.d that defines the disks
-      - Define a policy with a hot volume and a cold volume, and optionally a move_factor
-      - Create or alter the table with SETTINGS storage_policy set to the policy name
-      - Verify the result in system.storage_policies
+      - Define the SSD and HDD as named disks under storage_configuration in the server configuration.
+      - Create one policy with a higher-priority hot volume and a lower-priority cold volume. Assign each disk to
+        its volume.
+      - Set storage_policy to that policy name when creating the table.
+      - Explain one trigger, such as low free space via move_factor or an age-based TTL move to the cold volume.
+      - Check volumes in system.storage_policies and the table assignment in system.tables or SHOW CREATE TABLE.
   - id: q5
     type: application
     difficulty: 4
     reviewed: false
-    source_url: https://clickhouse.com/docs/reference/system-tables/storage_policies
+    source_url: https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/mergetree
     prompt: >-
-      After you add a new disk to a policy, inserts start failing with NOT_ENOUGH_SPACE even though the new disk is
-      empty. What would you check?
+      An insert needs to reserve 6 GiB for one part. The hot disk has 2 GiB available. The cold
+      disk has 100 GiB available but its volume limits each part to 4 GiB. There are no other
+      disks or TTL moves. Why can NOT_ENOUGH_SPACE occur, which settings would you verify, and
+      what could resolve it?
     key_points:
-      - NOT_ENOUGH_SPACE appears when no disk in the chosen volume meets the space threshold or a size limit such as max_data_part_size
-      - Check system.storage_policies for the volumes, their disks and limits in the policy the table actually uses
-      - Confirm the table uses the intended policy, and whether a TTL move rule is directing new parts to a particular volume
+      - Hot cannot satisfy the 6 GiB reservation. Cold has space but rejects the part because of its 4 GiB limit.
+      - Confirm the table's policy with SHOW CREATE TABLE or system.tables.storage_policy on the failing server.
+      - Inspect volume order, disk membership and max_data_part_size in system.storage_policies.
+      - Check unreserved_space and keep_free_space in system.disks. Free bytes alone can include space needed
+        elsewhere.
+      - Propose a justified fix, such as freeing enough hot space or reviewing the cold limit if larger parts are
+        intended.

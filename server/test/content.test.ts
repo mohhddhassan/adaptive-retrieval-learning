@@ -44,6 +44,47 @@ describe('the bundled ClickHouse course', () => {
     expect(driver.join(' ')).not.toContain('config.d');
   });
 
+  test('storage keeps the intended answers after shuffling, including the version and granule cases', () => {
+    const questions = core.filter((c) => c.sessionId === 'storage').flatMap((c) => c.questions);
+    const keys = Object.fromEntries(questions.filter((q) => q.type === 'mcq')
+      .map((q) => [q.id, q.options![q.answer!]]));
+    expect(keys).toEqual({
+      'clickhouse.mergetree.storage.q1': 'One or more new immutable parts',
+      'clickhouse.mergetree.storage.q2': 'Depot 7 at 08:00',
+      'clickhouse.mergetree.storage.q3': 'It can contain up to 8,192 rows.',
+      'clickhouse.integrations.q1': 'SELECT and INSERT',
+      'clickhouse.integrations.q2': 'S3Queue',
+      'clickhouse.integrations.q3': 'A named mapping to the remote table',
+      'clickhouse.mergetree.merges.q1': 'Combine smaller parts in the same partition',
+      'clickhouse.mergetree.merges.q2': 'The part has no merges in its history.',
+      'clickhouse.mergetree.merges.q3': 'They become inactive and await cleanup.',
+      'clickhouse.mergetree.merges.q4': 'Only the higher version, version 7',
+      'clickhouse.mutations.q1': 'Mutations',
+      'clickhouse.mutations.q2': 'city',
+      'clickhouse.mutations.q3': 'It skips masked rows before physical cleanup.',
+      'clickhouse.storage-policies.q1': 'system.storage_policies',
+      'clickhouse.storage-policies.q2': 'Policy, then volume, then disk',
+      'clickhouse.storage-policies.q3': 'Add archive to backups.allowed_disk',
+    });
+  });
+
+  test('storage checklists cover the requested checks and allow alternative ingestion strategies', () => {
+    const questions = core.filter((c) => c.sessionId === 'storage').flatMap((c) => c.questions);
+    const points = (id: string) => questions.find((q) => q.id === 'clickhouse.' + id)!.keyPoints!;
+    expect(questions).toHaveLength(26);
+    expect(questions.flatMap((q) => q.keyPoints ?? [])).toHaveLength(44);
+    expect(points('integrations.q4').join(' ')).not.toContain('S3Queue');
+    expect(points('integrations.q5').join(' ')).not.toMatch(/INSERT/i);
+    expect(points('integrations.q5').join(' ')).toContain('15 minutes');
+    expect(points('mergetree.merges.q6').join(' ')).toContain('system.merges');
+    const deletion = points('mutations.q5');
+    expect(deletion.some((point) => point.includes('lightweight_deletes_sync'))).toBe(true);
+    expect(deletion.some((point) => point.includes('later merge'))).toBe(true);
+    const space = points('storage-policies.q5').join(' ');
+    expect(space).toContain('max_data_part_size');
+    expect(space).toContain('unreserved_space');
+  });
+
   test('every core concept has a learn step with a source, and at least 3 questions', () => {
     for (const c of core) {
       expect(c.learn, c.id).not.toBeNull();
