@@ -46,7 +46,7 @@ The web app sends the fixed user ID `local`. The API uses the ID to group progre
 
 ## Course format
 
-Start with [the ClickHouse curriculum](courses/clickhouse/curriculum.yaml) and [a complete concept](courses/clickhouse/content/s1.what-is-clickhouse.yaml).
+Start with [the ClickHouse® database curriculum](courses/clickhouse/curriculum.yaml) and [a complete concept](courses/clickhouse/content/s1.what-is-clickhouse.yaml).
 
 - Each course has a `courses/<id>/curriculum.yaml` file with a course ID, title and ordered sessions.
 - Each topic or leaf subtopic becomes a concept. Its ID is `session.topic` or `session.topic.subtopic`.
@@ -64,3 +64,7 @@ bun run review show s1.what-is-clickhouse
 ```
 
 After checking the entire file, run `bun run review mark s1.what-is-clickhouse`. This updates every review flag in that file. Restart the server to reload the course. Setting `ALLOW_UNREVIEWED=false` excludes draft questions. Check the lesson before marking any of its questions as reviewed, since the question filter does not independently hide the lesson.
+
+Keep the source links with each lesson and question. Record the creator, original work, license and changes for any adapted material in [Attributions](ATTRIBUTIONS.md).
+
+ClickHouse is a registered trademark of ClickHouse, Inc. [https://clickhouse.com/](https://clickhouse.com/)

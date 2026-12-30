@@ -41,12 +41,16 @@ a { color: inherit; text-underline-offset: 3px; }
 .tagline { color: var(--muted); font-size: 0.85rem; text-wrap: balance; }
 
 h1 { font-size: 2.1rem; line-height: 1.15; margin: 0 0 6px; letter-spacing: -0.01em; }
+h1 sup { font-size: 0.5em; line-height: 0; vertical-align: 0.85em; }
 h2 { font-size: 1.15rem; margin: 0 0 8px; }
 h3 { font-size: 1rem; margin: 18px 0 6px; }
 p { margin: 0 0 12px; }
 .status { font-size: 1.1rem; margin-bottom: 18px; }
 .muted, .foot { color: var(--muted); }
 .foot { font-size: 0.85rem; margin-top: 36px; }
+.course-credits { border-top: 1px solid var(--line); margin-top: 56px; padding-top: 16px; }
+.course-credits summary { cursor: pointer; color: var(--ink); }
+.course-credits p { margin: 8px 0 0; }
 
 button { font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--ink); border-radius: 4px; padding: 8px 16px; cursor: pointer; }
 button:hover:not(:disabled) { background: var(--ink); color: var(--bg); }

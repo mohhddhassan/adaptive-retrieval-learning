@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
+import { courseCredits } from './courseCredits';
 import { plural, relativeTime } from './time';
 import type { Dashboard, DashConcept, Status } from './types';
 
@@ -40,7 +41,7 @@ export function Home({ course, onSession, onPlacement }: Props) {
 
   return (
     <div>
-      <h1>{dash.course.title}</h1>
+      <h1>{courseCredits.get(dash.course.id)?.heading ?? dash.course.title}</h1>
       <p className="status">{parts.length ? `${parts.join(' and ')}.` : 'Nothing is due right now.'}</p>
       <div className="actions">
         <button className="primary" disabled={!ready} onClick={() => onSession()}>Start today's session</button>

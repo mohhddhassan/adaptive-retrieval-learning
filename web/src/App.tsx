@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import logo from '../../assets/brand/arl-logo.svg';
 import logoDark from '../../assets/brand/arl-logo-dark.svg';
 import { api } from './api';
+import { courseCredits } from './courseCredits';
 import { Home } from './Home';
 import { Placement } from './Placement';
 import { Session } from './Session';
@@ -44,6 +45,7 @@ export default function App() {
         {course && view.name === 'placement' && <Placement course={course} onExit={home} />}
         {course && view.name === 'session' && <Session key={view.key} course={course} concept={view.concept} onExit={home} />}
       </main>
+      {course && courseCredits.get(course)?.footer}
     </div>
   );
 }

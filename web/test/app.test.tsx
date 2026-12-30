@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import App from '../src/App';
+import { api } from '../src/api';
 import { QuestionCard, type Outcome } from '../src/QuestionCard';
 import { plural, relativeTime } from '../src/time';
 import type { AnswerResult, PublicQuestion } from '../src/types';
@@ -26,12 +27,49 @@ describe('the app against a real server', () => {
     const home = screen.getByRole('button', { name: 'ARL home' });
     expect(within(home).getByRole('img', { name: 'ARL' })).toHaveAttribute('src');
     await user.click(home);
-    expect(await screen.findByRole('heading', { name: 'ClickHouse' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'ClickHouse® database' })).toBeInTheDocument();
+  });
+
+  test('the course credits and trademark are available on the map and in a lesson', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const footer = await screen.findByRole('contentinfo');
+    expect(footer).toHaveTextContent('ClickHouse is a registered trademark of ClickHouse, Inc.');
+    await user.click(within(footer).getByText('Course sources and credits'));
+    const links = [
+      ['ClickHouse documentation', 'https://clickhouse.com/docs'],
+      ['CC BY-NC-SA 4.0', 'https://creativecommons.org/licenses/by-nc-sa/4.0/'],
+      ["Altinity's training outline", 'https://altinity.com/clickhouse-training/'],
+      ['https://clickhouse.com/', 'https://clickhouse.com/'],
+    ];
+    for (const [name, href] of links) {
+      const link = within(footer).getByRole('link', { name });
+      expect(link).toBeVisible();
+      expect(link).toHaveAttribute('href', href);
+    }
+    await user.click(await screen.findByRole('button', { name: "Start today's session" }));
+    await screen.findByRole('heading', { name: 'What is ClickHouse' });
+    expect(screen.getByRole('contentinfo')).toHaveTextContent('ClickHouse is a registered trademark');
+  });
+
+  test('another subject keeps its own name without the ClickHouse notice', async () => {
+    const course = { id: 'algebra', title: 'Algebra' };
+    const dashboard = await api.dashboard('clickhouse');
+    const courses = vi.spyOn(api, 'courses').mockResolvedValueOnce([course]);
+    const map = vi.spyOn(api, 'dashboard').mockResolvedValueOnce({ ...dashboard, course, sessions: [] });
+    try {
+      render(<App />);
+      expect(await screen.findByRole('heading', { name: 'Algebra' })).toBeInTheDocument();
+      expect(screen.queryByText(/registered trademark/)).not.toBeInTheDocument();
+    } finally {
+      courses.mockRestore();
+      map.mockRestore();
+    }
   });
 
   test('home shows the map, the draft banner and the locked scenario capstone', async () => {
     render(<App />);
-    expect(await screen.findByRole('heading', { name: 'ClickHouse' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'ClickHouse® database' })).toBeInTheDocument();
     expect(screen.getByText(/1 new concept ready/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: "Start today's session" })).toBeEnabled();
     expect(screen.getByText(/not reviewed yet/)).toBeInTheDocument();

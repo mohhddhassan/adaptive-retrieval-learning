@@ -9,10 +9,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/stack.svg" alt="Built with Bun, React, TypeScript and SQLite. MIT licensed.">
+  <img src="docs/stack.svg" alt="Built with Bun, React, TypeScript and SQLite. App code licensed under MIT.">
 </p>
 
-Get your first [ClickHouse](courses/clickhouse/curriculum.yaml) question right and ARL brings that concept back in **three days**. Choose **I don't know** and it comes back in **ten minutes**.
+Answer the first question in the [ClickHouse® database course](courses/clickhouse/curriculum.yaml) correctly and ARL brings that concept back in **three days**. Choose **I don't know** and it comes back in **ten minutes**.
 
 <p align="center">
   <a href="docs/screenshots/course-map.png"><img src="docs/screenshots/course-map.png" width="390" alt="ClickHouse course map showing two review dates and the next available lesson"></a>
@@ -42,7 +42,7 @@ By default, ARL introduces up to three new concepts per day across all courses. 
 
 ## Courses
 
-The first course covers **ClickHouse** with 21 core concepts, 10 practical scenarios and 135 questions. The material is still in draft. Each question links to its source for verification.
+The ClickHouse course includes 21 core concepts, 10 practical scenarios and 135 questions. The material is still in draft. Each question links to its source for verification.
 
 Courses are defined in YAML, separate from the scheduling and grading code. To adapt ARL to another subject, see the [course format](ARCHITECTURE.md#course-format) and [example lesson](courses/clickhouse/content/s1.what-is-clickhouse.yaml). The interface currently opens the first course by title.
 
@@ -71,6 +71,14 @@ Run `bun run dev:server` and `bun run dev:web` in separate terminals, then open 
 
 See [Architecture](ARCHITECTURE.md) for the scheduler, data model and content review process.
 
+## Acknowledgements
+
+The course draws on the [ClickHouse documentation](https://clickhouse.com/docs) and [Altinity's training outline](https://altinity.com/clickhouse-training/). Piotr Wozniak's [SM-2 algorithm](https://super-memory.org/english/ol/sm2.htm) inspired the review scheduler.
+
+ARL is independent. Neither ClickHouse, Inc. nor Altinity sponsors or endorses this project.
+
 ## License
 
-[MIT](LICENSE)
+ARL's application code is [MIT licensed](LICENSE). See [Attributions](ATTRIBUTIONS.md) for course sources and reuse terms.
+
+ClickHouse is a registered trademark of ClickHouse, Inc. [https://clickhouse.com/](https://clickhouse.com/)
