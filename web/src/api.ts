@@ -1,5 +1,5 @@
 import type {
-  AnswerResult, Dashboard, NextItem, PlacementStart, PlacementStep, SelfGradeNeeded, Submit, NextSchedule,
+  AnswerResult, DailyLimit, Dashboard, Preferences, NextItem, PlacementStart, PlacementStep, SelfGradeNeeded, Submit, NextSchedule,
 } from './types';
 
 // A single local user for now. The server already keys all progress by user id.
@@ -15,6 +15,9 @@ const post = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.strin
 
 export const api = {
   courses: () => call<{ id: string; title: string }[]>('/api/courses'),
+  preferences: () => call<Preferences>('/api/preferences'),
+  savePreferences: (body: DailyLimit | { reset: true }) =>
+    call<Preferences>('/api/preferences', { method: 'PUT', body: JSON.stringify(body) }),
   dashboard: (course: string) => call<Dashboard>(`/api/courses/${encodeURIComponent(course)}/dashboard`),
   next: (course: string, concept?: string) =>
     call<NextItem>(`/api/session/next?course=${encodeURIComponent(course)}${concept ? `&concept=${encodeURIComponent(concept)}` : ''}`),

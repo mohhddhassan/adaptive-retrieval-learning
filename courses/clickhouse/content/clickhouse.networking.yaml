@@ -3,82 +3,114 @@ concept: clickhouse.networking
 learn:
   source_urls:
     - https://clickhouse.com/docs/concepts/features/security/network-ports
-    - https://clickhouse.com/docs/engines/table-engines/mergetree-family/replication
+    - https://clickhouse.com/docs/reference/system-tables/replication_queue
+    - https://clickhouse.com/docs/reference/system-tables/replicas
   reviewed: false
   summary: |
-    A dashboard works in a browser, yet a native client cannot connect. First check which protocol each
-    uses. Typical HTTP and HTTPS ports are 8123 and 8443. Native clients normally use 9000 or 9440 with
-    TLS. Check the active configuration before assuming a listener is enabled. Keep local overrides in
-    config.d.
+    A browser can load a dashboard while a replica cannot fetch parts. Start by identifying
+    which process opens the connection, which host accepts it and which protocol they use. These
+    examples use conventional ports on self-managed servers. Check the actual listeners in your
+    deployment.
 
-    Replication adds a separate path between servers, commonly on port 9009. A distributed insert may
-    wait on the initiating node before travelling to another shard. A working HTTP request alone tells
-    you little about those connections.
+    A client can send SQL over HTTP on 8123 or HTTPS on 8443. A native client usually uses TCP
+    on 9000 or TLS on 9440. The initiator of a distributed query also uses the native protocol
+    to reach remote ClickHouse servers.
 
-    For Keeper, distinguish client requests on 9181 from Raft traffic between members on 9234. ZooKeeper
-    commonly uses 2181 for clients. Other configurable listeners include MySQL compatibility on 9004,
-    PostgreSQL compatibility on 9005 and Prometheus metrics on 9363.
+    For a data part fetch, the receiving replica connects to a peer that has the part. The peer
+    typically serves inter-server HTTP on 9009, or HTTPS on 9010 when configured. A successful
+    native query on 9000 tells you little about that connection.
+
+    ClickHouse servers contact Keeper on its client listener, commonly 9181. Keeper members
+    exchange Raft messages with each other, commonly on 9234. ZooKeeper clients often use 2181.
+    Other optional listeners include MySQL on 9004, PostgreSQL on 9005 and Prometheus metrics on
+    9363.
+
+    In a standard package installation, place a server override such as tcp_port in
+    /etc/clickhouse-server/config.d/ports.xml. Keep config.xml intact. Check the active listener
+    and update clients and cluster addresses that still target the previous port.
+
+    Suppose Keeper is reachable but a new replica keeps retrying GET_PART. Inspect
+    source_replica, num_tries and last_exception in system.replication_queue. Use the logs to
+    identify the source's advertised address. Check DNS, TLS and the specific firewall path from
+    the fetching replica to that listener. Confirm that fetches finish, the backlog falls and
+    expected rows appear.
 questions:
   - id: q1
     type: mcq
     difficulty: 1
     reviewed: false
     source_url: https://clickhouse.com/docs/concepts/features/security/network-ports
-    prompt: Which port is used for communication between ClickHouse servers, such as data exchange for replication?
+    prompt: >-
+      With conventional non-TLS ports, which listener serves replicated part fetches over
+      inter-server HTTP?
     options:
-      - "9009"
       - "8123"
-      - "9363"
-      - "9004"
-    answer: 0
-    explanation: Replicas commonly fetch data from peers over the inter-server HTTP listener on port 9009.
+      - "9181"
+      - "9000"
+      - "9009"
+    answer: 3
+    explanation: >-
+      Port 9009 serves inter-server HTTP. Distributed queries typically use native TCP on 9000.
+      Port 8123 is the client HTTP endpoint and 9181 is a common Keeper client port.
   - id: q2
     type: mcq
     difficulty: 2
     reviewed: false
     source_url: https://clickhouse.com/docs/concepts/features/security/network-ports
-    prompt: Which ports does ClickHouse Keeper recommend for clients and for Raft?
+    prompt: Using the recommended Keeper ports, which pair is in client-then-Raft order?
     options:
-      - 9181 for clients and 9234 for Raft
-      - 2181 for clients and 9000 for Raft
-      - 9000 for clients and 9009 for Raft
-      - 8123 for clients and 9181 for Raft
+      - 9181 then 9234
+      - 9234 then 9181
+      - 2181 then 9234
+      - 9181 then 9009
     answer: 0
-    explanation: 9181 is the recommended Keeper client port and 9234 the recommended Raft port.
+    explanation: >-
+      9181 is recommended for Keeper clients and 9234 for Raft peers. A deployment can configure
+      different ports, including 2181 for clients.
   - id: q3
     type: mcq
     difficulty: 2
     reviewed: false
     source_url: https://clickhouse.com/docs/concepts/features/security/network-ports
-    prompt: How do you change one of the default ports without touching the main config file?
+    prompt: >-
+      In a standard package installation, where would you override the server's native tcp_port
+      while keeping config.xml unchanged?
     options:
-      - Add a file to config.d with the new value
-      - Edit system.settings
-      - Restart with a new Keeper path
-      - Use ALTER TABLE
-    answer: 0
-    explanation: Defaults live in config.xml; customise them in files under config.d.
+      - A local client connection profile
+      - A user profile under users.d/
+      - A server override in config.d/
+      - A node entry under remote_servers
+    answer: 2
+    explanation: >-
+      Use a server configuration fragment such as /etc/clickhouse-server/config.d/ports.xml.
+      Changing a client's connection target alone does not move a server listener.
   - id: q4
     type: free_text
     difficulty: 3
     reviewed: false
     source_url: https://clickhouse.com/docs/concepts/features/security/network-ports
-    prompt: List the ports you would open between the nodes of a replicated cluster with a Keeper ensemble, and what each is for.
+    prompt: >-
+      For a non-TLS cluster using conventional ports, map each connection to its destination port.
+      Cover distributed queries, part fetches, Keeper clients and Raft peers.
     key_points:
-      - 9000 for the native protocol, also used between servers for distributed queries
-      - 9009 for inter-server data exchange and replication
-      - 9181 for clients to reach Keeper
-      - 9234 for Raft traffic between Keeper nodes
+      - The query initiator connects to a ClickHouse server using native TCP, typically 9000.
+      - A fetching replica connects to the serving replica over inter-server HTTP, typically 9009.
+      - A ClickHouse server connects to a Keeper client listener, typically 9181.
+      - Keeper members communicate with each other over their Raft listeners, typically 9234.
   - id: q5
     type: application
     difficulty: 4
     reviewed: false
-    source_url: https://clickhouse.com/docs/concepts/features/security/network-ports
+    source_url: https://clickhouse.com/docs/reference/system-tables/replication_queue
     prompt: >-
-      A new replica was added but its tables stay empty and keep showing errors. The security team has just
-      tightened the firewall. Which connections do you verify?
+      A new replica reaches Keeper, but GET_PART keeps timing out after a firewall change. Which
+      connection would you test first and how would you verify recovery?
     key_points:
-      - Replicas must reach each other on the inter-server port 9009 to fetch data
-      - The server must reach Keeper on its client port (9181 by default for ClickHouse Keeper)
-      - Keeper nodes must reach each other on the Raft port 9234
-      - Check system.replicas for the exception and confirm the ports from the configuration rather than assuming the defaults
+      - >-
+        Inspect the failed fetch in system.replication_queue and the logs for the peer address and
+        error. Use system.replicas for table health.
+      - Check the source replica's advertised hostname, DNS, inter-server listener and TLS settings.
+      - >-
+        Test from the fetching replica to that source endpoint, commonly 9009 for HTTP or 9010 for
+        HTTPS. Check the specific firewall path.
+      - Verify that fetches complete, queue age or size falls and the expected rows become visible.

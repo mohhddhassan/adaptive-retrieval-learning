@@ -64,7 +64,7 @@ jobs:
         working-directory: server
         env:
           DB_PATH: ${{ runner.temp }}/arl-smoke.db
-          PORT: '3001'
+          PORT: '39781'
           LLM_PROVIDER: none
           ALLOW_UNREVIEWED: 'true'
         run: |

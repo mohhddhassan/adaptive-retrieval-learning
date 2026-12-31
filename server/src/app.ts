@@ -13,6 +13,8 @@ export function createApp(engine: Engine, webDist?: string) {
   };
 
   app.get('/api/health', h(() => ({ ok: true, llm: engine.llmName, graderError: engine.graderError, allowUnreviewed: engine.opts.allowUnreviewed })));
+  app.get('/api/preferences', h((req) => engine.preferences(uid(req))));
+  app.put('/api/preferences', h((req) => engine.savePreferences(uid(req), req.body)));
   app.get('/api/courses', h(() => engine.listCourses()));
   app.get('/api/courses/:id/dashboard', h((req) => engine.dashboard(String(req.params.id), uid(req))));
 

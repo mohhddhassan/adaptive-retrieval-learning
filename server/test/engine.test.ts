@@ -169,6 +169,49 @@ describe('entrance test', () => {
 describe('daily allowance', () => {
   const summary = () => engine.dashboard('clickhouse', 'u').summary;
 
+  test('switching limits preserves introductions, due reviews and unlock rules', async () => {
+    engine.savePreferences('u', { dailyLimitEnabled: false, dailyNewCap: 2 });
+    for (let i = 0; i < 4; i++) {
+      const item = engine.nextItem('clickhouse', 'u');
+      if (item.kind !== 'new') throw new Error('Unexpected limit');
+      await engine.answer('u', { questionId: item.question.id, choice: null });
+    }
+    expect(summary()).toMatchObject({ newToday: 4, remainingToday: null, newAvailable: 1, dailyNewCap: 2 });
+    expect(engine.dashboard('clickhouse', 'u').sessions.at(-1).concepts[0].unlocked).toBe(false);
+    engine.savePreferences('u', { dailyLimitEnabled: true, dailyNewCap: 2 });
+    expect(summary()).toMatchObject({ newToday: 4, remainingToday: 0, newAvailable: 0 });
+    expect(engine.nextItem('clickhouse', 'u')).toMatchObject({ kind: 'done', capReached: true });
+    expect(engine.nextItem('clickhouse', 'u', 'clickhouse.scenario.too-many-parts').kind).toBe('new');
+    engine.savePreferences('u', { dailyLimitEnabled: true, dailyNewCap: 5 });
+    expect(summary()).toMatchObject({ newToday: 4, remainingToday: 1, newAvailable: 1 });
+    expect(engine.nextItem('clickhouse', 'u').kind).toBe('new');
+    now += 10 * 60_000;
+    expect(engine.nextItem('clickhouse', 'u').kind).toBe('review');
+    engine.savePreferences('u', { dailyLimitEnabled: false, dailyNewCap: 5 });
+    expect(engine.nextItem('clickhouse', 'u').kind).toBe('review');
+    engine.savePreferences('u', { reset: true });
+    expect(summary()).toMatchObject({ newToday: 4, dailyNewCap: 3, remainingToday: 0 });
+    expect(engine.nextItem('clickhouse', 'u').kind).toBe('review');
+  });
+
+  test('stored overrides survive reopening a database and resetting follows future installation defaults', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'arl-prefs-'));
+    const file = path.join(dir, 'study.db');
+    let connection = openDb(file);
+    try {
+      new Engine(connection, engine.opts).savePreferences('u', { dailyLimitEnabled: false, dailyNewCap: 8 });
+      connection.close();
+      connection = openDb(file);
+      const changed = new Engine(connection, { ...engine.opts, dailyNewCap: 6 });
+      expect(changed.preferences('u')).toMatchObject({ dailyLimitEnabled: false, dailyNewCap: 8, defaultDailyNewCap: 6 });
+      expect(changed.savePreferences('u', { reset: true })).toMatchObject({ dailyLimitEnabled: true, dailyNewCap: 6 });
+      expect(new Engine(connection, engine.opts).preferences('u').dailyNewCap).toBe(3);
+    } finally {
+      connection.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test('manual introductions count once and remain available beyond the automatic cap', async () => {
     const concepts = loadCourses(coursesDir)[0].concepts.slice(0, 4);
     for (const [i, c] of concepts.entries()) {
@@ -194,11 +237,14 @@ describe('daily allowance', () => {
     const id = 'other.topic';
     const q = { ...c.questions[0], id: id + '.q1', conceptId: id };
     syncContent(db, [{ id: 'other', title: 'Other', concepts: [{ ...c, id, questions: [q] }] }]);
-    engine = new Engine(db, { ...engine.opts, dailyNewCap: 1 });
+    engine.savePreferences('u', { dailyLimitEnabled: true, dailyNewCap: 1 });
     await engine.answer('u', { questionId: q.id, choice: q.answer });
     expect(summary()).toMatchObject({ newToday: 1, newAvailable: 0 });
     expect(engine.nextItem('clickhouse', 'u').kind).toBe('done');
-    expect(engine.dashboard('clickhouse', 'other-user').summary.newToday).toBe(0);
+    expect(engine.dashboard('clickhouse', 'other-user').summary).toMatchObject({ newToday: 0, dailyNewCap: 3 });
+    engine.savePreferences('u', { dailyLimitEnabled: false, dailyNewCap: 1 });
+    expect(engine.dashboard('other', 'u').summary).toMatchObject({ remainingToday: null, newToday: 1 });
+    expect(engine.nextItem('clickhouse', 'u').kind).toBe('new');
     expect(engine.nextItem('clickhouse', 'other-user').kind).toBe('new');
   });
 

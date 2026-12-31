@@ -22,7 +22,21 @@ if (config.allowUnreviewed) console.warn('[arl] ALLOW_UNREVIEWED is on: draft co
 else console.log('[arl] Only reviewed content is served. Set "reviewed: true" in the content files after you check them.');
 console.log(`[arl] grader: ${llm ? llm.name : 'none (free-text answers are self-graded)'}`);
 
-app.listen(config.port, () => console.log(`[arl] listening on http://localhost:${config.port}`));
+const server = app.listen(config.port, () => {
+  const address = server.address();
+  if (!address || typeof address === 'string') return;
+  console.log(`[arl] listening on http://localhost:${address.port}`);
+  // The UI test runner asks the OS for a free port and needs the actual bound address.
+  if (config.port === 0) process.send?.(address.port);
+});
+server.on('error', (err: NodeJS.ErrnoException) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(`[arl] Port ${config.port} is in use. Stop the other server or change PORT in .env.`);
+  } else {
+    console.error('[arl] Server failed to start:', err.message);
+  }
+  process.exit(1);
+});
 
 // Check the grader once at startup so a bad key or model name shows up immediately, not mid-session.
 if (llm) {

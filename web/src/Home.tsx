@@ -42,7 +42,13 @@ export function Home({ course, onSession, onPlacement }: Props) {
   return (
     <div>
       <h1>{courseCredits.get(dash.course.id)?.heading ?? dash.course.title}</h1>
-      <p className="status">{parts.length ? `${parts.join(' and ')}.` : 'Nothing is due right now.'}</p>
+      <div className="day-status">
+        <p className="status">{parts.length ? `${parts.join(' and ')}.` : 'Nothing is due right now.'}</p>
+        <p className="daily-count" role="status">
+          <strong>{s.newToday}</strong> new today
+          <span>{s.remainingToday === null ? 'Unlimited' : s.remainingToday === 0 ? 'Limit reached' : `${s.remainingToday} remaining`}</span>
+        </p>
+      </div>
       <div className="actions">
         <button className="primary" disabled={!ready} onClick={() => onSession()}>Start today's session</button>
         <button onClick={onPlacement}>{s.hasPlacement ? 'Retake the entrance test' : 'Take the entrance test'}</button>

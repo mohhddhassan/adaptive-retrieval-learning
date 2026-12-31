@@ -9,7 +9,7 @@ ARL separates course material from the code that selects questions, grades answe
 3. [The Express routes](server/src/app.ts) forward requests to [the learning engine](server/src/engine.ts). The engine selects a lesson or review and sends the question without its answer key.
 4. [The grader](server/src/grader.ts) scores the response. [The scheduler](server/src/scheduler.ts) calculates the next interval. The engine stores the attempt and updated progress, then returns feedback.
 
-Bun runs the API and serves the built React app from `web/dist`. During development Vite proxies `/api` to port 3001.
+Bun runs the API and serves the built React app from `web/dist` on one port (`PORT`, default `39781`). During development Vite listens on `DEV_WEB_PORT` (default `39780`) and proxies `/api` to `PORT`. Both read the root `.env`. UI tests use a temporary database and an OS-assigned API port.
 
 ## Placement and review
 
@@ -23,9 +23,13 @@ A new concept normally unlocks after the previous playable one has been started.
 
 ## Daily allowance
 
-`DAILY_NEW_CAP` limits how many new concepts the regular queue offers each learner across all courses. The allowance resets at local midnight on the server. Opening a lesson costs nothing. The first graded answer to an unseen concept counts once, even if the answer is incorrect. The dashboard and queue share this count.
+`DAILY_NEW_CAP` sets the initial daily limit across all courses for each learner. The default is three. Zero pauses automatic introductions. Turning the limit off allows unlimited introductions while keeping the unlock order, mastery requirements and review priority. The allowance resets at local midnight on the server. Opening a lesson costs nothing. The first graded answer to an unseen concept counts once, even if the answer is incorrect. The dashboard and queue share this count.
 
-The course map always allows direct study. Answering a question on an unseen concept this way counts towards the same allowance and can take the day's total above the cap. Further automatic introductions pause until the next day. Due reviews remain available.
+The course map always allows direct study. Answering a question on an unseen concept this way counts towards the same allowance and can take the day's total above the cap. When the limit is enabled, automatic introductions pause at that point until the day changes or the learner increases or disables the limit. Due reviews remain available.
+
+`GET /api/preferences` returns the current switch, saved limit, installation default and today's counts. `remainingToday` is null for unlimited study. The dashboard's `newAvailable` also accounts for which concepts are unlocked in the current course.
+
+`PUT /api/preferences` accepts a boolean `dailyLimitEnabled` and a nonnegative integer `dailyNewCap`. The server saves both values for the current learner, so switching the limit off preserves the number. Sending only `{"reset":true}` removes that override and follows the installation default again. These changes leave attempts, introduction times, placement and review dates intact.
 
 Each progress row keeps its original `introduced_at` and `introduced_via` on reviews, grade corrections and placement retakes. Only `session` introductions count. The first startup with an older database matches the learner, concept and introduction time against first session attempts and completed placement results. Confirmed credits get `placement`. Missing or conflicting history stays `legacy` and consumes no allowance.
 
@@ -42,6 +46,7 @@ The [SQLite schema](server/src/db.ts) groups the data by purpose.
 | Tables | Contents |
 | --- | --- |
 | `courses`, `concepts`, `questions` | Course definitions loaded from YAML |
+| `user_preferences` | Optional daily limit and switch for each learner |
 | `placement_runs` | Entrance test state and results |
 | `attempts` | Responses, grades and the previous state used for corrections |
 | `concept_state` | Per-learner review status, intervals, repetitions, lapses and due dates |

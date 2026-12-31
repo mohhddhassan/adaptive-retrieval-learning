@@ -31,7 +31,7 @@ bun run build
 bun run start
 ```
 
-Open [localhost:3001](http://localhost:3001) and select **Start today's session**, or take the optional entrance test to find a starting point. The default setup needs no API key or separate database server.
+Open [localhost:39781](http://localhost:39781) and select **Start today's session**, or take the optional entrance test to find a starting point. The default setup needs no API key or separate database server.
 
 ## How a session works
 
@@ -39,7 +39,9 @@ Open [localhost:3001](http://localhost:3001) and select **Start today's session*
 2. **Learn something new.** Read a [short lesson](docs/screenshots/lesson.png), then answer from memory. As you answer correctly, questions progress from multiple choice to [written answers](docs/screenshots/written-answer.png) and practical scenarios.
 3. **Check your answer.** ARL scores multiple choice locally. For written answers, compare your response with the key points and rate how much you covered. Each score sets the next review date.
 
-By default, ARL introduces up to three new concepts per day across all courses. The first graded answer on a new concept counts toward that limit. You can always study directly from the map, even after you reach the limit.
+By default, ARL introduces up to three new concepts per day across all courses. Open **Settings** on the map to change the limit or switch it off for unlimited study. Set it to `0` to keep automatic sessions focused on reviews.
+
+The first graded answer on a new concept counts once, including during manual study. You can always pick a concept directly from the map. Switching the limit back on keeps today's count.
 
 ## Courses
 
@@ -53,10 +55,14 @@ ARL is designed for one local learner and has no sign-in. Keep it on a trusted n
 
 | Setting | Example default | Purpose |
 | --- | --- | --- |
-| `DAILY_NEW_CAP` | `3` | New concepts per day in automatic sessions |
+| `PORT` | `39781` | Built web app and API, also the API during development |
+| `DEV_WEB_PORT` | `39780` | Vite development server only |
+| `DAILY_NEW_CAP` | `3` | Default daily limit until you save a preference |
 | `ALLOW_UNREVIEWED` | `true` | Keep enabled to use the bundled draft questions |
 | `LLM_PROVIDER` | `none` | Self-grade or choose `openai`, `gemini` or `ollama` |
 | `DB_PATH` | `data/learning.db` | SQLite database location |
+
+An existing `PORT` in your local `.env` still takes precedence over the default. Change it to `39781` to use the address above.
 
 Upgrading from the original course? ARL starts fresh in `data/learning.db` and leaves `data/arl.db` untouched. Update `DB_PATH` in your local `.env` to match. If you used a custom path, choose a new file.
 
@@ -64,7 +70,7 @@ If you enable an AI grader, it receives the question, grading criteria and your 
 
 ## Development
 
-Run `bun run dev:server` and `bun run dev:web` in separate terminals, then open [localhost:5173](http://localhost:5173). Tested with Bun 1.5 and Node.js 24.
+Run `bun run dev:server` and `bun run dev:web` in separate terminals, then open [localhost:39780](http://localhost:39780). Vite forwards `/api` to `PORT`. Use two different ports and restart both processes after editing `.env`. Tested with Bun 1.5 and Node.js 24.
 
 | Command | Purpose |
 | --- | --- |

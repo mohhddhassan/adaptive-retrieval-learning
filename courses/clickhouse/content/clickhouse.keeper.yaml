@@ -3,88 +3,114 @@ concept: clickhouse.keeper
 learn:
   source_urls:
     - https://clickhouse.com/docs/guides/oss/deployment-and-scaling/keeper
-    - https://clickhouse.com/docs/guides/sre/keeper/clickhouse-keeper
+    - https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replication
   reviewed: false
   summary: |
-    Two replicas need to agree on which data parts to fetch. A cluster-wide schema change also needs a
-    shared record of work. ClickHouse Keeper maintains coordination metadata for these tasks. The table
-    data stays on the ClickHouse servers.
+    A replica has missed an insert. How does it find out what to fetch? ClickHouse Keeper holds
+    a shared replication log and coordination metadata. The replica uses that information to
+    fetch the part from another ClickHouse server. The rows travel between the replicas. Keeper
+    also tracks work such as cluster-wide DDL.
 
-    Keeper uses Raft. A three-member voting group needs two members to agree on a write. Keeper
-    understands the ZooKeeper client protocol, but its members communicate differently, so the two
-    products cannot share a quorum. By default writes are linearizable and reads can lag.
+    Keeper uses Raft. A group of three voting members needs two to agree on a new write. With
+    one down, the other two can still commit if they can communicate. Restarting either survivor
+    would remove that majority. By default, writes are linearizable and a read can lag behind a
+    recent write.
 
-    Run Keeper separately or inside ClickHouse. In keeper_server, give each node a unique server_id, a
-    client tcp_port and paths for snapshots and logs. In raft_configuration, list the members with their
-    IDs, hostnames and Raft ports. Keep the ID assignments stable. Configure the ClickHouse servers with
-    the Keeper addresses under zookeeper.
+    Keeper speaks the ZooKeeper client protocol. The two systems use different peer protocols,
+    so a voting group must use one system throughout. On each ClickHouse server, the zookeeper
+    section lists the client addresses of the coordination service.
 
-    Treat a changed hostname as a membership change. Keep a voting majority available during replacement
-    and avoid recycling a server ID for a different member.
+    Run Keeper on its own or inside ClickHouse. In keeper_server, assign a stable server_id and
+    a client tcp_port. List each member's ID, hostname and Raft port in raft_configuration. Keep
+    the coordination log and snapshots on persistent storage. Check log_storage_path and
+    snapshot_storage_path when planning a replacement.
 
-    An imok response to ruok confirms that a process answered. Use stat or mntr to investigate quorum
-    membership before declaring the service healthy.
+    If a member fails, preserve the ID and hostname mappings of the survivors. A new hostname is
+    a membership change. Follow the replacement procedure for your deployment and avoid reusing
+    an ID for a different member. Keep both surviving voters available during recovery.
+
+    An imok reply to ruok shows that the process answers on its client port. An isolated member
+    can still pass that check. Compare stat or mntr across members, confirm the leader and
+    followers, then verify that ClickHouse can write and replicas are catching up.
 questions:
   - id: q1
     type: mcq
     difficulty: 1
     reviewed: false
     source_url: https://clickhouse.com/docs/guides/oss/deployment-and-scaling/keeper
-    prompt: What does ClickHouse Keeper provide to a ClickHouse cluster?
+    prompt: A replica needs to know which parts to fetch. What does Keeper store for this task?
     options:
-      - Shared metadata for replicas and cluster-wide schema changes
-      - Long-term storage of query results
-      - Load balancing of client connections
-      - Compression of data parts
-    answer: 0
-    explanation: Keeper coordinates replication and ON CLUSTER DDL, and is compatible with ZooKeeper.
+      - The SQL rows returned by the last read
+      - The primary index of each remote data part
+      - The shared replication log and metadata
+      - The compressed parts waiting for transfer
+    answer: 2
+    explanation: >-
+      Keeper coordinates the work. The data parts themselves move between ClickHouse replicas.
+      Keeper also coordinates cluster-wide DDL.
   - id: q2
     type: mcq
     difficulty: 2
     reviewed: false
     source_url: https://clickhouse.com/docs/guides/oss/deployment-and-scaling/keeper
-    prompt: Can a quorum mix ZooKeeper and ClickHouse Keeper nodes?
+    prompt: A ZooKeeper client can connect to Keeper. Can both products vote in one ensemble?
     options:
-      - No, their inter-server protocols are incompatible
-      - Yes, as long as ZooKeeper is the leader
-      - Yes, with a special proxy setting
-      - Only for read-only replicas
+      - No. Their peer protocols differ.
+      - No. Their client protocols differ.
+      - Yes. They use the same client API.
+      - Yes. Both can elect a Raft leader.
     answer: 0
-    explanation: Clients are compatible, but the protocol between Keeper nodes is not, so the quorum cannot be mixed.
+    explanation: >-
+      Client compatibility allows a ZooKeeper client to use Keeper. Peer communication is
+      incompatible, so the two products cannot form one voting group.
   - id: q3
     type: mcq
     difficulty: 3
     reviewed: false
-    source_url: https://clickhouse.com/docs/guides/sre/keeper/clickhouse-keeper
-    prompt: A Keeper node answers imok to the ruok command. What does that tell you?
+    source_url: https://clickhouse.com/docs/guides/oss/deployment-and-scaling/keeper
+    prompt: An isolated Keeper node returns imok to ruok. What has the probe established?
     options:
-      - The process is running and bound to its client port, but not necessarily that it joined the quorum
-      - The node has joined the quorum and is healthy
-      - The node is the leader
-      - All replicas are in sync
-    answer: 0
-    explanation: Use stat or mntr for the state with respect to the quorum.
+      - The member has joined a voting majority.
+      - The process answers on its client port.
+      - The member can commit a new Raft entry.
+      - The member has applied every log entry.
+    answer: 1
+    explanation: >-
+      This is a liveness check. Inspect roles and peer state using stat or mntr across members
+      before concluding that a majority is working.
   - id: q4
     type: free_text
     difficulty: 3
     reviewed: false
-    source_url: https://clickhouse.com/docs/guides/sre/keeper/clickhouse-keeper
-    prompt: What are the essential parts of a Keeper configuration?
+    source_url: https://clickhouse.com/docs/guides/oss/deployment-and-scaling/keeper
+    prompt: >-
+      For three Keeper voters, which settings identify each member, connect the peers, persist
+      state and let ClickHouse connect?
     key_points:
-      - A keeper_server section with tcp_port for clients and a unique server_id per node
-      - A raft_configuration listing each server's id, hostname and Raft port
-      - Log and snapshot storage paths and optional coordination_settings
-      - The ClickHouse servers point to Keeper through the zookeeper section of their configuration
+      - Give each keeper_server a unique, stable server_id and a client listener such as tcp_port.
+      - List all members in raft_configuration with the matching IDs, hostnames and Raft ports.
+      - >-
+        Identify persistent storage for coordination logs and snapshots. Accept the equivalent
+        effective paths or defaults.
+      - Configure the Keeper client endpoints under zookeeper on the ClickHouse servers.
   - id: q5
     type: application
     difficulty: 4
     reviewed: false
-    source_url: https://clickhouse.com/docs/guides/sre/keeper/clickhouse-keeper
+    source_url: https://clickhouse.com/docs/guides/oss/deployment-and-scaling/keeper
     prompt: >-
-      A customer must replace a failed Keeper node in a three-node ensemble using an automation script. What do
-      you warn them about, and how do you verify the result?
+      One of three Keeper voters fails. Automation proposes reusing its ID on a new hostname and
+      restarting a survivor. What would you change and verify?
     key_points:
-      - Keep the mapping between server_id and hostname consistent and never reuse an existing server_id for a different server
-      - Changing a hostname is equivalent to removing and re-adding the server, which needs enough remaining nodes to keep the quorum
-      - Verify with stat or mntr rather than relying on ruok returning imok
-      - Check that the ClickHouse servers still reach Keeper and that replicated tables are not read-only
+      - >-
+        Keep both surviving voters available. Two of three are needed for a majority, so defer the
+        extra restart.
+      - >-
+        Keep stable ID-to-host mappings. Treat a new hostname as a membership change and avoid
+        assigning the old ID to a different member.
+      - >-
+        Use the deployment's supported replacement procedure. Check membership, leader and
+        follower state across nodes using stat, mntr or equivalent evidence.
+      - >-
+        Confirm ClickHouse can reconnect, affected replicas are writable and replication is
+        progressing.

@@ -5,6 +5,7 @@ import { api } from './api';
 import { courseCredits } from './courseCredits';
 import { Home } from './Home';
 import { Placement } from './Placement';
+import { Settings } from './Preferences';
 import { Session } from './Session';
 
 type View = { name: 'home' } | { name: 'placement' } | { name: 'session'; concept?: string; key: number };
@@ -31,6 +32,7 @@ export default function App() {
           </picture>
         </button>
         <span className="tagline">Adaptive Retrieval Learning</span>
+        {course && view.name === 'home' && <Settings onSaved={() => setBump((b) => b + 1)} />}
       </header>
       <main>
         {error && <p className="error" role="alert">{error}</p>}

@@ -85,6 +85,56 @@ describe('the bundled ClickHouse course', () => {
     expect(space).toContain('unreserved_space');
   });
 
+  test('distributed architecture keeps its answer keys after shuffling without a length clue', () => {
+    const questions = core.filter((c) => c.sessionId === 'distributed').flatMap((c) => c.questions);
+    const mcqs = questions.filter((q) => q.type === 'mcq');
+    const keys = Object.fromEntries(mcqs.map((q) => [q.id, q.options![q.answer!]]));
+    expect(keys).toEqual({
+      'clickhouse.keeper.q1': 'The shared replication log and metadata',
+      'clickhouse.keeper.q2': 'No. Their peer protocols differ.',
+      'clickhouse.keeper.q3': 'The process answers on its client port.',
+      'clickhouse.replication.q1': "Only the replicated table's data",
+      'clickhouse.replication.q2': 'Keeper or ZooKeeper',
+      'clickhouse.replication.q3': 'Tables are read-only while it retries.',
+      'clickhouse.networking.q1': '9009',
+      'clickhouse.networking.q2': '9181 then 9234',
+      'clickhouse.networking.q3': 'A server override in config.d/',
+      'clickhouse.distributed-ddl.q1': 'Only on the node that ran it',
+      'clickhouse.distributed-ddl.q2': 'The same path and distinct replica names',
+      'clickhouse.distributed-ddl.q3': 'The host may still be missing the table.',
+      'clickhouse.distributed-writes.q1': 'Group rows by shard and write to one replica per group.',
+      'clickhouse.distributed-writes.q2': 'Which shard should receive the row',
+      'clickhouse.distributed-writes.q3': 'The other replica fetches the replicated part.',
+      'clickhouse.distributed-reads.q1': 'In the target tables on the shards',
+      'clickhouse.distributed-reads.q2': 'WHERE customer_id = 42',
+      'clickhouse.distributed-reads.q3': "Read all replicas' logs and filter to finished initial queries.",
+    });
+    for (const q of mcqs) {
+      const choices = q.options!;
+      expect(choices.some((s, i) => i !== q.answer && s.length >= choices[q.answer!].length), q.id).toBe(true);
+    }
+  });
+
+  test('distributed scenarios distinguish delivery, replication and safe shard pruning', () => {
+    const concepts = core.filter((c) => c.sessionId === 'distributed');
+    expect(concepts).toHaveLength(6);
+    for (const concept of concepts) {
+      expect(concept.questions.map((q) => q.type)).toEqual(['mcq', 'mcq', 'mcq', 'free_text', 'application']);
+      for (const q of concept.questions.slice(3)) expect(q.keyPoints, q.id).toHaveLength(4);
+    }
+    const points = (id: string) => concepts.flatMap((c) => c.questions)
+      .find((q) => q.id === 'clickhouse.' + id)!.keyPoints!.join(' ');
+    expect(points('keeper.q5')).toContain('Two of three');
+    expect(points('replication.q4')).toContain('permanent loss');
+    expect(points('networking.q5')).toContain('system.replication_queue');
+    expect(points('distributed-ddl.q5')).toContain('same Keeper path');
+    expect(points('distributed-writes.q4')).toContain('distributed_foreground_insert=0 permits background forwarding');
+    const mismatch = points('distributed-writes.q5');
+    expect(mismatch).toContain('system.distribution_queue');
+    expect(mismatch).toContain('system.replication_queue');
+    expect(points('distributed-reads.q5')).toContain('all-shard baseline');
+  });
+
   test('every core concept has a learn step with a source, and at least 3 questions', () => {
     for (const c of core) {
       expect(c.learn, c.id).not.toBeNull();

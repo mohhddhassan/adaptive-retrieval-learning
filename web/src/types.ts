@@ -10,10 +10,14 @@ export interface DashConcept extends ConceptInfo {
   playable: boolean; unlocked: boolean; gated: boolean; status: Status; dueAt: number | null; strength: number;
   intervalDays: number; questionCount: number; draftCount: number;
 }
+export interface DailyLimit { dailyLimitEnabled: boolean; dailyNewCap: number }
+interface Allowance extends DailyLimit { newToday: number; remainingToday: number | null }
+export interface Preferences extends Allowance { defaultDailyNewCap: number }
+
 export interface Dashboard {
   course: { id: string; title: string };
-  summary: {
-    dueCount: number; newAvailable: number; newToday: number; dailyNewCap: number; playableCount: number;
+  summary: Allowance & {
+    dueCount: number; newAvailable: number; playableCount: number;
     totalCount: number; hasPlacement: boolean; draftQuestionCount: number; llm: string; graderError: string | null;
   };
   sessions: { id: string; title: string; concepts: DashConcept[] }[];

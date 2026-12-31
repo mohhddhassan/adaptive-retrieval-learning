@@ -2,82 +2,133 @@
 concept: clickhouse.distributed-ddl
 learn:
   source_urls:
-    - https://clickhouse.com/docs/sql-reference/distributed-ddl
-    - https://clickhouse.com/docs/engines/table-engines/mergetree-family/replication
+    - https://clickhouse.com/docs/reference/statements/distributed-ddl
+    - https://clickhouse.com/docs/reference/engines/database-engines/replicated
+    - https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replication
+    - https://clickhouse.com/docs/reference/system-tables/distributed_ddl_queue
+    - https://clickhouse.com/docs/reference/system-tables/replicas
   reviewed: false
   summary: |
-    By default CREATE, DROP, ALTER and RENAME only affect the server where you run them. Adding ON CLUSTER
-    cluster_name runs the statement on every host of the cluster, for example creating a Distributed table on each
-    host. For this to work every host needs the same cluster definition and a connection to Keeper.
+    Creating a table and copying its data are separate operations. In a regular Atomic database,
+    a plain CREATE TABLE runs on the server that receives it. ReplicatedMergeTree handles data
+    replication once the peer tables exist. A Replicated database can also propagate schema
+    changes through its own DDL log.
 
-    The statement is queued and eventually runs on each host, even hosts that are down at the moment. The queue
-    is limited in time, though, so a host that stays unavailable long enough may never run it.
+    Use ON CLUSTER with a shared cluster definition and working Keeper connections to queue a
+    statement for the target hosts. A timeout can end the initiator's wait while work continues.
+    An offline host can catch up if the task is still queued. If it returns after cleanup, check
+    the actual schema on that host. Inspect host, status and exception_text in
+    system.distributed_ddl_queue while the entry exists.
 
-    A replicated table is created with ENGINE = ReplicatedMergeTree(keeper_path, replica_name). The recommended
-    path uses macros: /clickhouse/tables/{shard}/table_name, with {replica} as the replica name. The macros expand
-    to each server's own shard and replica identifiers. The Keeper path must be unique per replicated table, and
-    tables on different shards need different paths. The path cannot be changed afterwards; renaming a table whose
-    path was built from macros makes it point at a path that does not exist, and it goes read-only.
+    Consider four hosts using ReplicatedMergeTree('/clickhouse/tables/{shard}/events',
+    '{replica}'). ClickHouse substitutes each host's configured values. On shard 01, replicas r1
+    and r2 share /clickhouse/tables/01/events. On shard 02, r1 and r2 share
+    /clickhouse/tables/02/events. Each path identifies one replication group. Replica names must
+    be unique within that path.
+
+    The literal name events in this path stays fixed if you rename the SQL table. A path using
+    {table} can expand differently after a rename. The same risk applies to {database} if the
+    database name changes. A replica that now looks for a missing path can become read-only.
+
+    To add peers to a populated table, inspect SHOW CREATE TABLE and the effective
+    zookeeper_path and replica_name in system.replicas. Keep the original data intact. Create
+    matching tables on the missing hosts, using the existing path and distinct names. A checked
+    ON CLUSTER statement with IF NOT EXISTS can also work. That clause skips an existing
+    definition without comparing it. Verify registration, queue progress and the resulting data
+    on each replica.
 questions:
   - id: q1
     type: mcq
     difficulty: 1
     reviewed: false
-    source_url: https://clickhouse.com/docs/sql-reference/distributed-ddl
-    prompt: You run CREATE TABLE without ON CLUSTER on one node of a cluster. Where is the table created?
+    source_url: https://clickhouse.com/docs/reference/statements/distributed-ddl
+    prompt: >-
+      In a regular Atomic database, a plain CREATE TABLE succeeds on node 1 without ON CLUSTER.
+      Where is the table created?
     options:
-      - Only on the server where you ran it
-      - On every node of the cluster
-      - On every node of the same shard
-      - Nowhere until you run SYSTEM SYNC
-    answer: 0
-    explanation: DDL affects only the current server unless you add ON CLUSTER.
+      - On one selected replica per shard
+      - On each node in the named cluster
+      - On all replicas of the first shard
+      - Only on the node that ran it
+    answer: 3
+    explanation: >-
+      Here the create statement runs locally. A Replicated database can propagate DDL through its
+      own log, so the database engine matters.
   - id: q2
     type: mcq
     difficulty: 2
     reviewed: false
-    source_url: https://clickhouse.com/docs/engines/table-engines/mergetree-family/replication
-    prompt: In the recommended ReplicatedMergeTree path, what do the {shard} and {replica} macros do?
+    source_url: https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replication
+    prompt: >-
+      Two replicas in one shard use ReplicatedMergeTree('/clickhouse/tables/{shard}/events',
+      '{replica}'). Which values should match?
     options:
-      - They expand to the shard and replica identifiers configured on each server
-      - They are filled in with the table name and database
-      - They create the shard and replica automatically
-      - They choose which server receives the INSERT
-    answer: 0
-    explanation: Macros let the same statement run everywhere while each server substitutes its own identifiers.
+      - Different paths and distinct replica names
+      - Different paths and matching replica names
+      - The same path and distinct replica names
+      - The same path and matching replica names
+    answer: 2
+    explanation: >-
+      The shard substitution groups peers under one Keeper path. Each replica name identifies a
+      different member of that group.
   - id: q3
     type: mcq
     difficulty: 3
     reviewed: false
-    source_url: https://clickhouse.com/docs/sql-reference/distributed-ddl
-    prompt: A host was offline for a long time while you ran a CREATE TABLE ... ON CLUSTER. What may happen?
+    source_url: https://clickhouse.com/docs/reference/statements/distributed-ddl
+    prompt: >-
+      An ON CLUSTER create times out while a host is offline. What if the host returns after the
+      queued task was removed?
     options:
-      - It may never run the statement, because queue entries are time-limited
-      - It always runs the statement the moment it returns
-      - The whole statement is rolled back on the other hosts
-      - It runs the statement twice
-    answer: 0
-    explanation: Distributed DDL is queued, and the time an entry stays in the queue is limited.
+      - The host replays the DDL from its query log.
+      - The timeout reverts the DDL on all hosts.
+      - The host may still be missing the table.
+      - The first read triggers the missing DDL.
+    answer: 2
+    explanation: >-
+      An initiator timeout can leave work queued for later execution. If the task disappears
+      first, check the actual schema and per-host DDL status instead of assuming that the host
+      caught up.
   - id: q4
     type: free_text
     difficulty: 3
     reviewed: false
-    source_url: https://clickhouse.com/docs/engines/table-engines/mergetree-family/replication
-    prompt: What are the rules for the Keeper path of a replicated table, and why do macros help?
+    source_url: https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replication
+    prompt: >-
+      Design the Keeper paths and replica names for two shards with two replicas each. How could a
+      table rename break replication?
     key_points:
-      - The path must be unique for each replicated table, and tables on different shards need different paths
-      - The recommended form is /clickhouse/tables/{shard}/table_name with {replica} as the replica name
-      - Macros expand to each server's own shard and replica identifiers, so one statement works on every node
-      - The path cannot be changed, and renaming a table whose path came from macros breaks the link and leaves it read-only
+      - >-
+        Use one stable path per logical table and shard, shared by that shard's replicas. Keep
+        distinct tables and shards separate.
+      - >-
+        Assign a unique replica name within each shared path. Names may repeat across different
+        paths.
+      - >-
+        Give a valid mapping, for example /clickhouse/tables/{shard}/events with {replica}. Accept
+        equivalent explicit paths or stable identifiers.
+      - >-
+        A path using {table} may resolve differently after renaming the table. A change to the
+        database name can affect {database}. Stable shard and replica substitutions alone do not
+        cause this issue.
   - id: q5
     type: application
     difficulty: 4
     reviewed: false
-    source_url: https://clickhouse.com/docs/sql-reference/distributed-ddl
+    source_url: https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replication
     prompt: >-
-      A customer created their replicated table on node 1 only and is surprised that nodes 2 and 3 do not have it.
-      Explain what happened and how you would set it up correctly.
+      Node 1 already has a populated replicated table in an Atomic database. Nodes 2 and 3 are
+      intended replicas of the same shard but lack the table. How would you add them safely?
     key_points:
-      - Without ON CLUSTER a CREATE statement only affects the server where it runs
-      - Create the table with ON CLUSTER so the statement runs on every host, which needs the same cluster definition and Keeper access
-      - Use the shard and replica macros in the ReplicatedMergeTree path so each node gets its own identifiers with a unique path
+      - >-
+        A local create defines one table. Inspect node 1's schema and effective Keeper path before
+        changing anything.
+      - >-
+        Create the matching table on the missing hosts, or use a checked ON CLUSTER statement with
+        IF NOT EXISTS after verifying the existing definition.
+      - >-
+        Join the same Keeper path with distinct replica names. Check Keeper access and the cluster
+        definition if using distributed DDL.
+      - >-
+        Keep node 1's data intact. Verify registration, replication progress and matching data
+        when the new replicas catch up.

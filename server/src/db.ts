@@ -69,6 +69,14 @@ CREATE TABLE IF NOT EXISTS concept_state (
   PRIMARY KEY (user_id, concept_id)
 );
 
+-- An absent row means the learner follows the installation default.
+CREATE TABLE IF NOT EXISTS user_preferences (
+  user_id TEXT PRIMARY KEY NOT NULL,
+  daily_limit_enabled INTEGER NOT NULL CHECK (daily_limit_enabled IN (0, 1)),
+  daily_new_cap INTEGER NOT NULL CHECK (typeof(daily_new_cap) = 'integer' AND daily_new_cap >= 0),
+  updated_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS placement_runs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id TEXT NOT NULL,

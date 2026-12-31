@@ -41,7 +41,7 @@ export function Session({ course, concept, onExit }: Props) {
       <section className="done">
         <h2>You're done for now</h2>
         <p>{plural(done, 'question')} answered this session.</p>
-        {item.capReached && <p>You've reached today's limit of new concepts. More unlock tomorrow.</p>}
+        {item.capReached && <p>You've reached your daily limit for new concepts. Change it in Settings on the map or pick a concept to study directly.</p>}
         {item.nothingToStart && <p>You've started every concept that has questions so far.</p>}
         {item.nextDueAt && <p>Your next review is due {relativeTime(item.nextDueAt)}.</p>}
         <div className="actions"><button className="primary" onClick={onExit}>Back to the map</button></div>

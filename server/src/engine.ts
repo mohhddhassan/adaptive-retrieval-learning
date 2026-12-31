@@ -165,6 +165,45 @@ export class Engine {
     return [...pool].sort((a, b) => (last.get(a.id) ?? 0) - (last.get(b.id) ?? 0) || a.difficulty - b.difficulty)[0];
   }
 
+  // ---------- learning preferences ----------
+
+  private allowance(userId: string, states: ReadonlyMap<string, StateRow>, now: number) {
+    const row = this.db.query('SELECT daily_limit_enabled, daily_new_cap FROM user_preferences WHERE user_id = ?')
+      .get(userId) as { daily_limit_enabled: number; daily_new_cap: number } | null;
+    const dailyLimitEnabled = !row || row.daily_limit_enabled === 1;
+    const dailyNewCap = row?.daily_new_cap ?? this.opts.dailyNewCap;
+    const newToday = this.countNewToday(states, now);
+    const remainingToday = dailyLimitEnabled ? Math.max(0, dailyNewCap - newToday) : null;
+    return { dailyLimitEnabled, dailyNewCap, newToday, remainingToday };
+  }
+
+  preferences(userId: string) {
+    return {
+      ...this.allowance(userId, this.statesMap(userId), this.clock()),
+      defaultDailyNewCap: this.opts.dailyNewCap,
+    };
+  }
+
+  savePreferences(userId: string, body: unknown) {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Invalid preferences');
+    const { reset, dailyLimitEnabled, dailyNewCap } = body as Record<string, unknown>;
+    const keys = Object.keys(body);
+    if (reset === true && keys.length === 1) {
+      this.db.query('DELETE FROM user_preferences WHERE user_id = ?').run(userId);
+    } else {
+      if (keys.length !== 2 || typeof dailyLimitEnabled !== 'boolean' || typeof dailyNewCap !== 'number' ||
+          !Number.isSafeInteger(dailyNewCap) || dailyNewCap < 0) {
+        throw new HttpError(400, 'Provide a limit switch and a whole number of zero or more.');
+      }
+      this.db.query(`INSERT INTO user_preferences (user_id, daily_limit_enabled, daily_new_cap, updated_at)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(user_id) DO UPDATE SET daily_limit_enabled = excluded.daily_limit_enabled,
+          daily_new_cap = excluded.daily_new_cap, updated_at = excluded.updated_at`)
+        .run(userId, Number(dailyLimitEnabled), dailyNewCap, this.clock());
+    }
+    return this.preferences(userId);
+  }
+
   // ---------- read API ----------
 
   listCourses() {
@@ -213,7 +252,7 @@ export class Engine {
         draftCount: counts.get(c.id)?.drafts ?? 0,
       });
     }
-    const newToday = this.countNewToday(states, now);
+    const allowance = this.allowance(userId, states, now);
     const unlockedUnseen = this.unlockedUnseen(playable, states).length;
     const placed = this.db
       .query('SELECT 1 AS ok FROM placement_runs WHERE user_id = ? AND course_id = ? AND finished_at IS NOT NULL LIMIT 1')
@@ -223,9 +262,8 @@ export class Engine {
       course,
       summary: {
         dueCount,
-        newAvailable: Math.max(0, Math.min(unlockedUnseen, this.opts.dailyNewCap - newToday)),
-        newToday,
-        dailyNewCap: this.opts.dailyNewCap,
+        ...allowance,
+        newAvailable: Math.min(unlockedUnseen, allowance.remainingToday ?? unlockedUnseen),
         playableCount: playable.length,
         totalCount: all.length,
         hasPlacement: !!placed,
@@ -254,9 +292,9 @@ export class Engine {
       .sort((a, b) => forgettingRisk(toState(states.get(b.id)!), now) - forgettingRisk(toState(states.get(a.id)!), now));
     if (due.length) return this.reviewItem(due[0], userId, states.get(due[0].id)!.reps, due.length - 1);
 
-    const newToday = this.countNewToday(states, now);
+    const { remainingToday } = this.allowance(userId, states, now);
     const next = this.unlockedUnseen(playable, states)[0];
-    if (next && newToday < this.opts.dailyNewCap) return this.newItem(next, userId);
+    if (next && remainingToday !== 0) return this.newItem(next, userId);
 
     const upcoming = [...states.values()].filter((s) => playable.some((c) => c.id === s.concept_id)).map((s) => s.due_at);
     return {

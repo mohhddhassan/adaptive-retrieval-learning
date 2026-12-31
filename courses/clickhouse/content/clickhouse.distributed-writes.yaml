@@ -2,87 +2,133 @@
 concept: clickhouse.distributed-writes
 learn:
   source_urls:
-    - https://clickhouse.com/docs/engines/table-engines/special/distributed
     - https://clickhouse.com/docs/concepts/features/operations/insert/inserting-data
-    - https://clickhouse.com/docs/engines/table-engines/mergetree-family/replication
+    - https://clickhouse.com/docs/reference/engines/table-engines/special/distributed
+    - https://clickhouse.com/docs/reference/system-tables/distribution_queue
+    - https://clickhouse.com/docs/reference/system-tables/query_log
+    - https://clickhouse.com/docs/reference/system-tables/replicas
+    - https://clickhouse.com/docs/reference/system-tables/replication_queue
+    - https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replication
   reviewed: false
   summary: |
-    There are two ways to write into a sharded cluster. The docs recommend inserting directly into the local
-    MergeTree (or Replicated) tables, balancing requests across the nodes on the client side and setting
-    internal_replication=true. If that is inconvenient you can insert through a Distributed table, which
-    distributes the writes across the nodes; again, internal_replication=true is advised.
+    A batch contains events for customers on two shards. If the client writes directly to local
+    tables, it must apply the intended customer-to-shard mapping. Group rows by destination and
+    send each group to a writable replica of its shard. A direct insert into a local table stays
+    on that shard.
 
-    To write into a Distributed table it needs a sharding_key (unless there is a single shard, or
-    insert_distributed_one_random_shard is on). Each shard can have a weight in the config, and rows are spread
-    in proportion to the weights.
+    Alternatively, insert through a Distributed table. Its sharding expression and configured
+    shard weights determine the destination for each row. Weights define shares of the routing
+    space. Skewed keys can still produce uneven row counts. Ordinary multi-shard inserts need a
+    sharding key. A single shard or insert_distributed_one_random_shard can allow inserts
+    without one. Random routing cannot guarantee that one customer's rows stay together.
 
-    internal_replication is set per shard in the cluster configuration. When true, the write goes to the first
-    healthy replica and the replicated table copies it to the others. When false, the default, the Distributed
-    table writes to every replica itself, which is worse: it does not check consistency, and replicas can drift.
-    By default a Distributed insert is first stored on the initiator's disk and sent to the shards in the
-    background (distributed_foreground_insert=false makes it wait). For stronger guarantees on replicated tables,
-    insert_quorum waits for confirmation from several replicas.
+    For a Distributed write, internal_replication controls delivery within each shard. With
+    true, the engine sends to one healthy replica. A ReplicatedMergeTree target then replicates
+    to its peers. This is the usual choice for replicated targets. With false, the default, the
+    engine tries to deliver to every configured replica itself. This does not compare their
+    contents.
+
+    When can the caller expect success? For ordinary remote sends,
+    distributed_foreground_insert=0 allows the initiator to queue files on disk and forward them
+    in the background. With distributed_foreground_insert=1, it waits for delivery to the target
+    shards. With internal_replication=true that can mean just one replica per target shard. The
+    separate insert_quorum setting controls acknowledgements for a replicated write.
+
+    If counts disagree, compare the same batch on the same shard over a stable time range. Check
+    system.distribution_queue on the initiator for pending files and errors. On the replicas,
+    use system.replicas and system.replication_queue to check the group, lag and failed fetches.
+    Verify the actual write route, engines and internal_replication in system.clusters. Fix the
+    cause you find and recheck the batch. Changing a setting alone cannot restore missing
+    historical rows.
 questions:
   - id: q1
     type: mcq
     difficulty: 2
     reviewed: false
     source_url: https://clickhouse.com/docs/concepts/features/operations/insert/inserting-data
-    prompt: What does the documentation recommend for inserting into a sharded cluster?
+    prompt: >-
+      A client knows the customer-to-shard mapping and writes directly to local replicated tables.
+      How should it route a mixed batch?
     options:
-      - Insert directly into the local MergeTree or Replicated tables, balancing across nodes, with internal_replication=true
-      - Always insert through a Distributed table with internal_replication=false
-      - Insert only on the first shard and let it forward the data
-      - Insert through Keeper
-    answer: 0
-    explanation: Direct inserts with client-side balancing are preferred; a Distributed table with internal_replication=true is the alternative.
+      - Send every row to all shards and let local keys filter it.
+      - Balance whole batches across replicas of arbitrary shards.
+      - Group rows by shard and write to one replica per group.
+      - Send all rows to one local table and let Keeper route them.
+    answer: 2
+    explanation: >-
+      The client owns shard placement on a direct write and may balance among writable replicas
+      within the chosen shard. internal_replication affects routing through Distributed.
   - id: q2
     type: mcq
     difficulty: 2
     reviewed: false
-    source_url: https://clickhouse.com/docs/engines/table-engines/special/distributed
-    prompt: Why must a Distributed table have a sharding_key to accept inserts into several shards?
+    source_url: https://clickhouse.com/docs/reference/engines/table-engines/special/distributed
+    prompt: >-
+      A Distributed table spans several shards and random-shard insertion is off. What does its
+      sharding expression determine for each row?
     options:
-      - The engine needs it to decide which shard each row belongs to
-      - It is used to encrypt data in transit
-      - It selects the replica that merges the data
-      - It sets the Keeper path
-    answer: 0
-    explanation: The sharding key tells the table how to split the inserted data across shards.
+      - Which partition stores the new row
+      - Which replica runs a remote read
+      - Which replica writes inside a shard
+      - Which shard should receive the row
+    answer: 3
+    explanation: >-
+      The sharding expression and shard weights determine the destination shard. A single shard
+      and the documented one-random-shard mode are exceptions to the usual insert requirement.
   - id: q3
     type: mcq
     difficulty: 3
     reviewed: false
-    source_url: https://clickhouse.com/docs/engines/table-engines/special/distributed
-    prompt: With internal_replication=true on a shard of Replicated tables, how is an insert written?
+    source_url: https://clickhouse.com/docs/reference/engines/table-engines/special/distributed
+    prompt: >-
+      A Distributed insert targets a shard with two healthy ReplicatedMergeTree replicas and
+      internal_replication=true. How does the second copy arrive?
     options:
-      - To the first healthy replica, and replication copies it to the others
-      - To every replica by the Distributed table itself
-      - To a random replica, without replication
-      - To Keeper first, then to the replicas
-    answer: 0
-    explanation: With true, one replica receives the write and the replicated table does the copying.
+      - The initiator writes to both target replicas.
+      - Keeper sends a copy of the insert to each peer.
+      - The other replica fetches the replicated part.
+      - The client sends a second insert to the replica.
+    answer: 2
+    explanation: >-
+      The Distributed engine targets one healthy replica in the shard. Table replication handles
+      other copies. The routing setting alone does not require both copies before success.
   - id: q4
     type: free_text
     difficulty: 3
     reviewed: false
-    source_url: https://clickhouse.com/docs/engines/table-engines/special/distributed
-    prompt: Compare internal_replication=true and false for a Distributed table over replicated tables.
+    source_url: https://clickhouse.com/docs/reference/engines/table-engines/special/distributed
+    prompt: >-
+      For a Distributed table over replicated targets, compare internal_replication=true and
+      false. What separate choice does distributed_foreground_insert control?
     key_points:
-      - With true the write goes to the first healthy replica and the replicated table copies it to the others
-      - With false, the default, the Distributed table writes to all replicas itself
-      - The false behaviour does not check consistency between replicas, so they can drift apart
-      - For Replicated*MergeTree tables the true setting is the right choice
+      - With true, the Distributed engine sends to one healthy replica per target shard.
+      - >-
+        The replicated table then propagates the data. This is normally the preferred route for
+        replicated targets.
+      - >-
+        With false, the Distributed engine attempts delivery to every configured replica itself.
+        This does not check that their data agrees.
+      - >-
+        For ordinary remote delivery, distributed_foreground_insert=0 permits background
+        forwarding and 1 waits for foreground delivery. This choice differs from replica quorum.
   - id: q5
     type: application
     difficulty: 4
     reviewed: false
-    source_url: https://clickhouse.com/docs/engines/table-engines/special/distributed
+    source_url: https://clickhouse.com/docs/reference/system-tables/distribution_queue
     prompt: >-
-      A customer inserts through a Distributed table over ReplicatedMergeTree tables and later finds that replicas
-      of the same shard hold slightly different data. What is the likely cause and the fix?
+      Two replicas of the same shard report different counts just after a Distributed insert. How
+      would you distinguish delayed delivery, replication lag and a routing problem?
     key_points:
-      - The shard probably has internal_replication=false, the default, so the Distributed table writes to every replica itself
-      - That path does not check consistency between replicas, so they can drift
-      - Set internal_replication=true so one replica receives the write and replication copies it
-      - Optionally use insert_quorum to get confirmation from several replicas
+      - >-
+        Compare the same table, shard, time range and batch on both replicas. Repeat after a
+        stable interval to establish whether the discrepancy persists.
+      - >-
+        On the initiator, inspect system.distribution_queue for pending background sends, broken
+        files and delivery errors.
+      - >-
+        On each replica, inspect system.replicas and system.replication_queue for delay, failed
+        fetches and the correct replication group.
+      - >-
+        Verify the actual engine, write path and internal_replication in system.clusters. Correct
+        the cause supported by evidence and recheck the batch.

@@ -24,7 +24,7 @@ beforeAll(async () => {
   origin = `http://localhost:${(server.address() as any).port}`;
 });
 afterAll(() => server.close());
-beforeEach(() => { db.exec('DELETE FROM attempts; DELETE FROM concept_state; DELETE FROM placement_runs;'); llmReply = '{"covered":[1,2],"feedback":"ok"}'; });
+beforeEach(() => { db.exec('DELETE FROM user_preferences; DELETE FROM attempts; DELETE FROM concept_state; DELETE FROM placement_runs;'); llmReply = '{"covered":[1,2],"feedback":"ok"}'; });
 
 const call = async (p: string, init?: RequestInit & { user?: string }) => {
   const res = await fetch(origin + p, { ...init, headers: { 'content-type': 'application/json', 'x-user-id': init?.user ?? 'tester' } });
@@ -229,5 +229,39 @@ describe('entrance test over HTTP', () => {
     const start = (await post('/api/placement/start', { courseId: 'clickhouse', level: 'some' })).body;
     expect((await post('/api/placement/answer', { runId: start.runId, questionId: 'wrong', choice: 0 })).status).toBe(400);
     expect((await post('/api/placement/answer', { runId: 9999, questionId: 'x', choice: 0 })).status).toBe(404);
+  });
+});
+
+describe('learning preferences', () => {
+  const get = (user?: string) => call('/api/preferences', { user });
+  const put = (body: unknown, user?: string) => call('/api/preferences', { method: 'PUT', body: JSON.stringify(body), user });
+  const defaults = { dailyLimitEnabled: true, dailyNewCap: 3, defaultDailyNewCap: 3, newToday: 0, remainingToday: 3 };
+
+  test('preferences apply immediately and only to the requesting learner', async () => {
+    expect((await get()).body).toEqual(defaults);
+    const paused = { dailyLimitEnabled: true, dailyNewCap: 0 };
+    expect((await put(paused)).body.remainingToday).toBe(0);
+    expect((await call('/api/session/next?course=clickhouse')).body.capReached).toBe(true);
+    expect((await get('other')).body).toEqual(defaults);
+    const unlimited = { dailyLimitEnabled: false, dailyNewCap: 5 };
+    expect((await put(unlimited)).body).toMatchObject({ ...unlimited, remainingToday: null });
+    expect((await get()).body).toMatchObject(unlimited);
+    const dash = (await call('/api/courses/clickhouse/dashboard')).body;
+    expect(dash.summary).toMatchObject({ ...unlimited, remainingToday: null, newAvailable: 1 });
+    expect((await call('/api/session/next?course=clickhouse')).body.kind).toBe('new');
+    expect((await put({ reset: true })).body).toEqual(defaults);
+  });
+
+  test('invalid settings and mixed reset requests cannot overwrite a saved limit', async () => {
+    const valid = { dailyLimitEnabled: true, dailyNewCap: 7 };
+    await put(valid);
+    for (const invalid of [
+      {}, [], null, { reset: false }, { ...valid, reset: true }, { ...valid, userId: 'other' },
+      { dailyNewCap: 3 }, { dailyLimitEnabled: false }, { ...valid, dailyLimitEnabled: 'false' },
+      ...[-1, 1.5, '3', null, true, Number.MAX_SAFE_INTEGER + 1].map((dailyNewCap) => ({ ...valid, dailyNewCap })),
+    ]) {
+      expect((await put(invalid)).status).toBe(400);
+    }
+    expect((await get()).body).toMatchObject(valid);
   });
 });

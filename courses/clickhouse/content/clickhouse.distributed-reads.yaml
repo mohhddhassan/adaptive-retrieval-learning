@@ -2,85 +2,135 @@
 concept: clickhouse.distributed-reads
 learn:
   source_urls:
-    - https://clickhouse.com/docs/engines/table-engines/special/distributed
+    - https://clickhouse.com/docs/reference/engines/table-engines/special/distributed
     - https://clickhouse.com/docs/guides/clickhouse/performance-and-monitoring/diagnose-slow-queries
+    - https://clickhouse.com/docs/reference/system-tables/query_log
   reviewed: false
   summary: |
-    A table with the Distributed engine stores no data of its own. It allows distributed query processing across
-    several servers: you query it, and it fans the work out to the underlying local tables on the cluster's
-    shards. Its definition is Distributed(cluster, database, table[, sharding_key[, policy_name]]), where the
-    cluster name comes from the server configuration.
+    Consider Distributed(prod, analytics, events_local, customer_id, 'fast'). The cluster named
+    prod tells the initiator where to connect. The target is analytics.events_local on the
+    shards. The customer_id expression routes ordinary inserts. The optional storage policy
+    named fast governs temporary files for background delivery. The target tables store the
+    permanent rows.
 
-    The sharding_key is needed for inserts into a Distributed table, and also for optimize_skip_unused_shards,
-    which lets ClickHouse skip shards that cannot hold the requested data. When querying distributed replicated
-    tables, settings such as max_replica_delay_for_distributed_queries and
-    fallback_to_stale_replicas_for_distributed_queries control how stale replicas are treated. In ClickHouse
-    Cloud the Distributed(...) syntax is not available; the remote and remoteSecure table functions are used
-    instead.
+    Suppose prod has two healthy shards with two replicas each. For an ordinary read without
+    shard pruning or parallel replicas, the initiator selects one available replica per shard
+    and combines the results. The load_balancing setting influences replica selection. For
+    replicated targets, max_replica_delay_for_distributed_queries can exclude lagging replicas.
+    If no sufficiently fresh copy is available,
+    fallback_to_stale_replicas_for_distributed_queries controls whether a stale one can serve
+    the read.
 
-    System tables such as system.query_log are local to each node. To look at the whole cluster, query them with
-    clusterAllReplicas('cluster_name', merge('system', '^query_log')), optionally with skip_unavailable_shards so
-    an unavailable replica does not fail the diagnostic query.
+    To investigate slow requests, remember that system.query_log is local to each server. A
+    client could have connected to any replica. Use clusterAllReplicas('prod', system.query_log)
+    to read the current logs across replicas. Filter to the same time window, type =
+    'QueryFinish' and is_initial_query = 1. Rank by query_duration_ms to compare completed
+    client requests without counting their remote fragments. Missing nodes or incomplete logs
+    limit coverage.
+
+    With data sharded by numeric customer_id, WHERE customer_id = 42 can identify a destination.
+    A filter on an unrelated date alone cannot. The optimize_skip_unused_shards setting lets
+    ClickHouse omit shards it can rule out using the sharding expression and a suitable filter.
+
+    Before using that shortcut, check the actual expression, shard weights and write history.
+    Suppose customer 42 has 1,000 rows on the expected shard and 200 elsewhere because of an
+    older direct load. A pruned read could miss those 200 rows. Changing a routing rule does not
+    move historical data.
+
+    Compare complete results with pruning off and on over unchanged data, with all shards
+    available. Correlate query logs by initial_query_id to identify which shards did work. If
+    placement is inconsistent, keep pruning off until it is corrected and verified.
 questions:
   - id: q1
     type: mcq
     difficulty: 1
     reviewed: false
-    source_url: https://clickhouse.com/docs/engines/table-engines/special/distributed
-    prompt: Where does a table with the Distributed engine store its data?
+    source_url: https://clickhouse.com/docs/reference/engines/table-engines/special/distributed
+    prompt: After all pending sends finish, where do the rows read through a Distributed table live?
     options:
-      - Nowhere; it stores no data and queries the underlying tables on the shards
-      - On the initiator node only
-      - In Keeper
-      - On a dedicated coordinator disk
-    answer: 0
-    explanation: A Distributed table is a view over local tables on the cluster; it holds no data itself.
+      - In the initiator's pending insert files
+      - In Keeper's shared replication metadata
+      - In a persistent copy on the coordinator
+      - In the target tables on the shards
+    answer: 3
+    explanation: >-
+      The Distributed engine reads the underlying tables. It can hold temporary files for
+      background inserts without becoming the permanent store for those rows.
   - id: q2
     type: mcq
     difficulty: 2
     reviewed: false
-    source_url: https://clickhouse.com/docs/engines/table-engines/special/distributed
-    prompt: What does optimize_skip_unused_shards need in order to work?
+    source_url: https://clickhouse.com/docs/reference/engines/table-engines/special/distributed
+    prompt: >-
+      A Distributed table shards by numeric customer_id. With shard pruning enabled and placement
+      verified, which filter can identify one target shard?
     options:
-      - A sharding_key, so ClickHouse can tell which shards can hold the data
-      - A replica with is_leader = 1
-      - A projection on every shard
-      - internal_replication set to false
-    answer: 0
-    explanation: Without a sharding key ClickHouse cannot decide which shards to skip.
+      - WHERE event_date = today()
+      - WHERE customer_id = 42
+      - WHERE region = 'south'
+      - WHERE status = 'active'
+    answer: 1
+    explanation: >-
+      Assume a numeric customer key and independent columns. Equality gives a specific routing
+      value. A key definition alone cannot justify skipping shards for unrelated filters.
   - id: q3
     type: mcq
     difficulty: 3
     reviewed: false
     source_url: https://clickhouse.com/docs/guides/clickhouse/performance-and-monitoring/diagnose-slow-queries
-    prompt: A customer asks for the slowest queries across all nodes. Why is a plain SELECT on system.query_log not enough?
+    prompt: >-
+      Any replica can receive queries. How would you rank the slowest successful client requests
+      across the cluster without counting remote fragments?
     options:
-      - The query log is local to each node, so you need clusterAllReplicas to read it from all of them
-      - The query log only records failed queries
-      - The query log is stored in Keeper and must be exported first
-      - The query log is only available on the first shard
+      - Read all replicas' logs and filter to finished initial queries.
+      - Read one replica per shard and rank every completed query entry.
+      - Read all replicas' logs and rank only the remote query fragments.
+      - Read only the local log and group requests by initial query ID.
     answer: 0
-    explanation: Query-log data stays local to each node; clusterAllReplicas with merge queries every replica.
+    explanation: >-
+      For logged requests, use clusterAllReplicas or a complete equivalent with type =
+      'QueryFinish' and is_initial_query = 1. Rank by query_duration_ms over the same time window.
+      Missing replicas limit coverage.
   - id: q4
     type: free_text
     difficulty: 3
     reviewed: false
-    source_url: https://clickhouse.com/docs/engines/table-engines/special/distributed
-    prompt: Describe what a Distributed table is and what its engine parameters mean.
+    source_url: https://clickhouse.com/docs/reference/engines/table-engines/special/distributed
+    prompt: >-
+      For Distributed(prod, analytics, events_local, customer_id, 'fast'), explain the five
+      arguments and the ordinary unpruned read path with two shards and two replicas each.
     key_points:
-      - It stores no data of its own and enables distributed query processing across several servers
-      - cluster is the cluster name from the server configuration, and database and table identify the underlying local table
-      - sharding_key is optional but is needed for inserts and for optimize_skip_unused_shards
-      - policy_name is optional and names the policy used for temporary files for background sends
+      - >-
+        prod selects the configured cluster. analytics.events_local identifies the target database
+        and table.
+      - >-
+        customer_id routes ordinary multi-shard inserts and can support shard pruning when
+        placement and filters permit.
+      - >-
+        fast names the storage policy for temporary files used during background sends. It does
+        not select the underlying table's storage policy.
+      - >-
+        For an unpruned read without parallel replicas, the initiator normally queries one
+        available replica per shard and combines their results.
   - id: q5
     type: application
     difficulty: 4
     reviewed: false
-    source_url: https://clickhouse.com/docs/engines/table-engines/special/distributed
+    source_url: https://clickhouse.com/docs/reference/engines/table-engines/special/distributed
     prompt: >-
-      A dashboard filters on a customer id, yet every query touches all shards of a Distributed table. What would
-      you look at to reduce the work, and what would you tell the customer?
+      A dashboard filters on customer_id = 42, yet every shard is queried. How would you test
+      whether skipping shards is both safe and effective?
     key_points:
-      - Check whether the Distributed table has a sharding_key that matches how the data is split by customer
-      - With a sharding_key, optimize_skip_unused_shards lets ClickHouse skip shards that cannot contain that customer's data
-      - Without a sharding key ClickHouse cannot tell which shards to skip, so all shards are queried
+      - >-
+        Inspect the actual sharding expression, shard weights and whether the predicate lets
+        ClickHouse determine the destination.
+      - >-
+        Verify that current and historical writes follow that mapping. Direct loads or earlier
+        topology changes may have placed rows elsewhere.
+      - >-
+        Check optimize_skip_unused_shards. Compare a controlled query with pruning off and on,
+        using the same stable data and all shards available.
+      - >-
+        Compare full results against the all-shard baseline and trace the participating shards,
+        for example via query logs and initial_query_id. If placement is inconsistent, keep
+        pruning off until corrected.

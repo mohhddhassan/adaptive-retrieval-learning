@@ -6,10 +6,9 @@ afterEach(() => cleanup());
 
 // The app uses relative URLs. Point them at the real test server, with a fresh user per test so tests stay independent.
 const realFetch = globalThis.fetch.bind(globalThis);
-let counter = 0;
 (globalThis as any).__testUser = 'u0';
 export function newUser() {
-  (globalThis as any).__testUser = `ui-${Date.now()}-${counter++}`;
+  (globalThis as any).__testUser = `ui-${crypto.randomUUID()}`;
 }
 globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' && input.startsWith('/') ? new URL(input, process.env.ARL_ORIGIN) : input;

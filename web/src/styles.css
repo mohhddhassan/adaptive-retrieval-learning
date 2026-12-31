@@ -45,7 +45,12 @@ h1 sup { font-size: 0.5em; line-height: 0; vertical-align: 0.85em; }
 h2 { font-size: 1.15rem; margin: 0 0 8px; }
 h3 { font-size: 1rem; margin: 18px 0 6px; }
 p { margin: 0 0 12px; }
-.status { font-size: 1.1rem; margin-bottom: 18px; }
+.day-status, .pref-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.day-status { flex-wrap: wrap; }
+.status { font-size: 1.1rem; margin: 0; }
+.daily-count { margin: 0; color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.daily-count strong { color: var(--ink); }
+.daily-count span { margin-left: 10px; padding-left: 10px; border-left: 1px solid var(--line); color: var(--accent); }
 .muted, .foot { color: var(--muted); }
 .foot { font-size: 0.85rem; margin-top: 36px; }
 .course-credits { border-top: 1px solid var(--line); margin-top: 56px; padding-top: 16px; }
@@ -61,6 +66,39 @@ button.small { padding: 4px 12px; font-size: 0.85rem; }
 button.link { border: 0; padding: 0; background: none; text-decoration: underline; text-underline-offset: 3px; color: inherit; }
 button.link:hover:not(:disabled) { background: none; color: inherit; text-decoration-thickness: 2px; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0; }
+
+/* Learning preferences */
+.settings { margin-left: auto; display: flex; align-items: center; gap: 7px; border-color: var(--line); min-height: 38px; }
+.preferences {
+  width: min(490px, 94vw); max-width: none; padding: 24px; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 16px 60px #16132133;
+}
+.preferences::backdrop { background: #100b2366; }
+.preferences h2 { font-size: 1.35rem; }
+.preferences .actions { align-items: center; margin-bottom: 0; justify-content: flex-end; font-size: 0.9rem; }
+.preferences .link { margin-right: auto; color: var(--muted); }
+.pref-row { min-height: 52px; font-weight: 600; border-top: 1px solid var(--line); }
+.pref-row input[type="number"] {
+  width: 6em; padding: 5px 8px; border-radius: 5px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--ink); font: inherit;
+}
+.pref-row input:disabled { opacity: 0.55; }
+.pref-row input[role="switch"] {
+  cursor: pointer; appearance: none; flex: none; width: 44px; padding: 3px; margin: 0;
+  background: var(--muted); border-radius: 20px;
+}
+.pref-row input[role="switch"]::before { content: ""; display: block; width: 18px; height: 18px; background: var(--surface); border-radius: 50%; }
+.pref-row input:checked { background: var(--accent); }
+.pref-row input:checked::before { transform: translateX(20px); }
+@media (forced-colors: active) {
+  .pref-row input[role="switch"] { appearance: auto; width: 24px; height: 24px; }
+  .pref-row input[role="switch"]::before { display: none; }
+}
+.daily-preview { display: grid; grid-template-columns: 1fr 1fr; padding: 12px 0; border-radius: 8px; background: var(--bg); }
+.daily-preview div { padding: 0 14px; min-width: 0; overflow-wrap: anywhere; }
+.daily-preview div + div { border-left: 1px solid var(--line); }
+.daily-preview dt { color: var(--muted); font-size: 0.85rem; }
+.daily-preview dd { margin: 0; font-size: 1.15rem; font-weight: 600; }
 
 .banner { border-left: 4px solid var(--accent); background: var(--surface); padding: 10px 14px; font-size: 0.9rem; margin: 6px 0 10px; }
 
@@ -86,7 +124,7 @@ button.link:hover:not(:disabled) { background: none; color: inherit; text-decora
 .meta { color: var(--muted); font-size: 0.85rem; margin-bottom: 6px; }
 .draft { margin-left: 10px; padding: 0 6px; border: 1px solid var(--muted); border-radius: 2px; font-size: 0.78rem; }
 .note { color: var(--muted); font-size: 0.92rem; }
-.learn .note a, .question { overflow-wrap: anywhere; }
+.learn, .question { overflow-wrap: anywhere; }
 
 .options { border: 0; padding: 0; margin: 0 0 8px; list-style: none; display: grid; gap: 8px; }
 .option { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); border-radius: 4px; padding: 10px 12px; cursor: pointer; }
@@ -123,6 +161,11 @@ button.link:hover:not(:disabled) { background: none; color: inherit; text-decora
 
 @media (max-width: 520px) {
   html { font-size: 16px; }
+  .top:has(.settings) .tagline { display: none; }
+  .preferences { padding: 16px; }
+  .preferences .link { flex: 100%; text-align: left; margin-bottom: 8px; }
+  .preferences .actions button:not(.link) { padding: 9px 12px; }
+  .daily-preview div { padding: 0 9px; }
   .learn, .question, .done { padding: 18px; }
   .rows li { flex-wrap: wrap; }
   .rows .what { flex-basis: 100%; }
