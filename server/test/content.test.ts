@@ -135,6 +135,52 @@ describe('the bundled ClickHouse course', () => {
     expect(points('distributed-reads.q5')).toContain('all-shard baseline');
   });
 
+  test('performance questions keep their intended answers after shuffling without a length clue', () => {
+    const questions = core.filter((c) => c.sessionId === 'performance').flatMap((c) => c.questions);
+    const mcqs = questions.filter((q) => q.type === 'mcq');
+    expect(Object.fromEntries(mcqs.map((q) => [q.id, q.options![q.answer!]]))).toEqual({
+      'clickhouse.monitoring.q1': 'metrics, events, asynchronous_metrics',
+      'clickhouse.monitoring.q2': '/dashboard',
+      'clickhouse.monitoring.q3': 'The node answered the HTTP health check',
+      'clickhouse.query-diagnostics.q1': "type = 'QueryFinish' AND is_initial_query = 1",
+      'clickhouse.query-diagnostics.q2': 'They share a normalized query pattern',
+      'clickhouse.query-diagnostics.q3': '12 granules',
+      'clickhouse.query-parallelism.q1': 'Up to eight query processing threads',
+      'clickhouse.query-parallelism.q2': 'They can avoid reading extra blocks in parallel',
+      'clickhouse.query-parallelism.q3': 'system.merges with is_mutation = 0',
+      'clickhouse.memory-management.q1': 'Tracked memory for this query on that host',
+      'clickhouse.memory-management.q2': '48 GiB',
+      'clickhouse.memory-management.q3': 'system.processes.memory_usage',
+      'clickhouse.disk-usage.q1': "storage_policy = 'hot_cold'",
+      'clickhouse.disk-usage.q2': 'Eligible parts can move to the next volume',
+      'clickhouse.disk-usage.q3': 'Yes, a reader can delay their removal',
+    });
+    for (const q of mcqs) {
+      const choices = q.options!;
+      expect(choices.some((s, i) => i !== q.answer && s.length >= choices[q.answer!].length), q.id).toBe(true);
+    }
+  });
+
+  test('performance checklists distinguish live evidence, historical failures and remaining capacity', () => {
+    const concepts = core.filter((c) => c.sessionId === 'performance');
+    expect(concepts).toHaveLength(5);
+    for (const c of concepts) {
+      expect(c.questions.map((q) => q.type)).toEqual(['mcq', 'mcq', 'mcq', 'free_text', 'application']);
+      for (const q of c.questions.slice(3)) expect(q.keyPoints, q.id).toHaveLength(4);
+    }
+    const points = (id: string) => concepts.flatMap((c) => c.questions)
+      .find((q) => q.id === 'clickhouse.' + id)!.keyPoints!.join(' ');
+    expect(points('monitoring.q4')).toContain('system.metric_log');
+    expect(points('monitoring.q5')).toContain('system.replication_queue');
+    expect(points('query-diagnostics.q5')).toContain('p95');
+    expect(points('query-parallelism.q5')).toContain('UserTimeMicroseconds');
+    expect(points('memory-management.q4')).toContain('5 GiB');
+    expect(points('memory-management.q5')).toContain('system.query_log');
+    expect(points('memory-management.q5')).toContain('max_bytes_before_external_group_by');
+    expect(points('disk-usage.q4')).toContain('MovePart');
+    expect(points('disk-usage.q5')).toContain('15% remains available');
+  });
+
   test('every core concept has a learn step with a source, and at least 3 questions', () => {
     for (const c of core) {
       expect(c.learn, c.id).not.toBeNull();

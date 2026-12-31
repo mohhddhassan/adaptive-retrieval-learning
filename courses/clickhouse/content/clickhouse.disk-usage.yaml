@@ -2,83 +2,133 @@
 concept: clickhouse.disk-usage
 learn:
   source_urls:
+    - https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/mergetree
     - https://clickhouse.com/docs/reference/system-tables/storage_policies
+    - https://clickhouse.com/docs/reference/system-tables/parts
     - https://clickhouse.com/docs/concepts/core-concepts/merges
+    - https://clickhouse.com/docs/reference/system-tables/moves
+    - https://clickhouse.com/docs/reference/system-tables/part_log
+    - https://clickhouse.com/docs/reference/system-tables/disks
   reviewed: false
   summary: |
-    Disk is not only where the data lives. Merges write a new, larger part before the old parts are marked
-    inactive, and inactive parts are deleted only after old_parts_lifetime (8 minutes by default), so a table
-    briefly uses more space than its data size while merging.
+    A 1,000 GB SSD holds 850 GB. With no reservations or withheld space, 150 GB remains
+    available, or 15%. The default move_factor of 0.10 triggers pressure-driven movement below
+    10% available space. At 15% this condition is unmet. At 8%, eligible parts can move to the
+    next volume if it has room.
 
-    MergeTree-family tables can store data on several block devices, which is useful when data splits naturally
-    into hot and cold. The disks, volumes and policies are defined in the server configuration and listed in
-    system.storage_policies. A table picks a policy with the storage_policy setting. With the default
-    move_factor of 0.1, data starts moving to the next volume when the free space of a volume drops below that
-    fraction.
+    For real capacity planning, compare free_space and unreserved_space in system.disks. Leave
+    room for growing data, new parts and merges. A merge writes its output while the inputs
+    still exist. Once replaced, the inputs become inactive. Even after old_parts_lifetime
+    elapses, readers can keep them on disk until they release their references.
 
-    You can also move data by age with a TTL rule such as TTL event_date + INTERVAL 1 YEAR TO VOLUME 'cold'. A
-    cold volume can be local or object storage. Background moves can be observed in system.moves. If no disk of a
-    volume has room for a new part, the insert fails with NOT_ENOUGH_SPACE.
+    For a MergeTree table, storage_policy = 'hot_cold' selects a configured policy. Inspect
+    system.storage_policies to map its volumes to disks. A hot volume might use a local SSD and
+    a cold volume an object storage disk. Check access, capacity and compatibility with existing
+    disks. If one destination cannot accept a new part, placement may try another eligible
+    destination.
+
+    To move older data independently of space pressure, use a rule such as TTL event_date +
+    INTERVAL 90 DAY TO VOLUME 'cold'. Every row in a part must qualify for that move. A part
+    containing rows aged 120, 100 and 45 days still has a row younger than 90 days. A move
+    preserves the rows.
+
+    Check system.moves for work in progress and system.part_log for completed MovePart events
+    when logged. An empty live list cannot tell you where a part ended up. Check disk_name in
+    system.parts with active = 1 for the target table. Verify older reads and monitor hot space,
+    latency and object storage costs.
 questions:
   - id: q1
     type: mcq
     difficulty: 1
     reviewed: false
-    source_url: https://clickhouse.com/docs/reference/system-tables/storage_policies
-    prompt: How does a MergeTree table choose which disks it uses?
+    source_url: https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/mergetree
+    prompt: >-
+      A MergeTree table should use an existing policy named hot_cold. Which table setting selects
+      it?
     options:
-      - Through the storage_policy setting, which refers to a policy defined in the server configuration
-      - Through a column named disk in the table
-      - Through the ORDER BY clause
-      - Through a Keeper path
+      - storage_policy = 'hot_cold'
+      - default_storage_policy = 'hot_cold'
+      - volume = 'hot_cold'
+      - disk = 'hot_cold'
     answer: 0
-    explanation: Policies with volumes and disks are defined in the server config, and the table selects one with storage_policy.
+    explanation: >-
+      The setting names the policy, which defines the available volumes and disks. A disk name is
+      a different kind of target. Check the policy definition and actual part placement
+      separately.
   - id: q2
     type: mcq
     difficulty: 2
     reviewed: false
     source_url: https://clickhouse.com/docs/reference/system-tables/storage_policies
-    prompt: What does move_factor control, and what is its default?
+    prompt: >-
+      A hot volume has one SSD, 8% available space and move_factor = 0.10. The next volume has
+      room for eligible parts. What can happen without a TTL rule?
     options:
-      - When free space on a volume falls below this fraction, data starts moving to the next volume; the default is 0.1
-      - How many parts are merged at once; the default is 8
-      - How long old parts are kept; the default is 0.1 hours
-      - The share of data compressed with the slowest codec; the default is 0.1
-    answer: 0
-    explanation: move_factor triggers automatic moves to the next volume when free space gets low.
+      - All inserts must stop until a merge finishes
+      - Eligible parts can move to the next volume
+      - The oldest tenth of rows is deleted
+      - Only parts older than ten days can move
+    answer: 1
+    explanation: >-
+      Eight percent is below the 10% free-space threshold. Eligible parts can move in the
+      background. The factor specifies neither an age nor a fraction of rows to remove.
   - id: q3
     type: mcq
     difficulty: 2
     reviewed: false
     source_url: https://clickhouse.com/docs/concepts/core-concepts/merges
-    prompt: Why can a table briefly use more disk space than its data size during merges?
+    prompt: >-
+      A merge finished and old_parts_lifetime has elapsed. Can the source parts still occupy disk
+      space while a long query reads them? Why?
     options:
-      - The merged part is written before the source parts are deleted, which happens after old_parts_lifetime
-      - Merges duplicate every row to a replica
-      - Merges store a full backup first
-      - Indexes are stored twice until the next restart
-    answer: 0
-    explanation: Source parts become inactive and are deleted after old_parts_lifetime (8 minutes by default).
+      - Yes, until another merge absorbs them
+      - No, the merge deletes them when it ends
+      - No, the timer forces all readers to switch
+      - Yes, a reader can delay their removal
+    answer: 3
+    explanation: >-
+      The replacement and its inputs can coexist on disk. Old inputs become inactive, and passing
+      the retention interval only makes them eligible for cleanup once other references are gone.
   - id: q4
     type: free_text
     difficulty: 3
     reviewed: false
-    source_url: https://clickhouse.com/docs/reference/system-tables/storage_policies
-    prompt: Describe two ways ClickHouse can move data from a fast volume to a cheaper one.
+    source_url: https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/mergetree
+    prompt: >-
+      How do free-space moves differ from TTL moves? What happens to a part with mixed row ages,
+      and how would you verify its destination?
     key_points:
-      - A storage policy with several volumes and move_factor moves data to the next volume when free space gets low
-      - A TTL rule with TO VOLUME or TO DISK moves data by age, for example after a year
-      - Moves run in the background and can be observed in system.moves
+      - >-
+        move_factor allows a pressure-driven move to the next eligible volume when available space
+        falls below the threshold.
+      - >-
+        A move TTL targets a disk or volume by time. Every row in the part must qualify, so newer
+        rows can delay the move.
+      - >-
+        Check system.moves for work in progress and system.part_log for historical MovePart events
+        if logged.
+      - >-
+        Confirm current placement using active system.parts rows and disk_name, mapped to the
+        policy's volumes in system.storage_policies.
   - id: q5
     type: application
     difficulty: 4
     reviewed: false
     source_url: https://clickhouse.com/docs/reference/system-tables/storage_policies
     prompt: >-
-      A customer's local SSDs are 85 percent full and growing. Older data is rarely queried and they have
-      object storage available. What would you propose?
+      One hot SSD is 85% used with no reservations or space withheld. The policy uses move_factor
+      = 0.10. Will that alone trigger a move? How would you move older data to object storage and
+      verify it?
     key_points:
-      - Define a storage policy with a hot volume on the local disks and a cold volume on the object storage disk
-      - Assign the policy to the tables with the storage_policy setting
-      - Use move_factor for automatic moves when space gets low, or TTL ... TO VOLUME to move data by age
-      - Inspect the policy in system.storage_policies and the moves in system.moves; insert fails with NOT_ENOUGH_SPACE if no disk has room
+      - >-
+        15% remains available, above the 10% trigger. Check actual usable space, reservations and
+        growth in system.disks before relying on that arithmetic in production.
+      - >-
+        Define a compatible policy with the local hot volume and a cold object-storage volume.
+        Check permissions and capacity, then select it with storage_policy.
+      - >-
+        Choose a move TTL such as TTL event_date + INTERVAL 90 DAY TO VOLUME 'cold' if that
+        matches access needs. Mixed-age parts may move later. Leave room for merges.
+      - >-
+        Check active parts and move history or in-flight moves. Test older reads and monitor hot
+        space, query latency and object-storage costs.

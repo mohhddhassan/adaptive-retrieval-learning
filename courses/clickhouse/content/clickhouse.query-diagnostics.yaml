@@ -2,82 +2,129 @@
 concept: clickhouse.query-diagnostics
 learn:
   source_urls:
+    - https://clickhouse.com/docs/reference/system-tables/query_log
     - https://clickhouse.com/docs/guides/clickhouse/performance-and-monitoring/diagnose-slow-queries
+    - https://clickhouse.com/docs/reference/statements/explain
   reviewed: false
   summary: |
-    A daily report took four seconds yesterday and twenty today. Start with completed initial queries in
-    system.query_log. Restrict the time window, group by normalized_query_hash and compare durations,
-    rows read, memory and CPU use. The hash groups similar statements even when their literal values
-    change.
+    A daily report took four seconds yesterday and twenty today. First match the report to its
+    requests using a dedicated user or known query IDs. Each server keeps its own
+    system.query_log. Use clusterAllReplicas('prod', system.query_log) with your cluster name or
+    gather logs node by node. Record any gaps in coverage.
 
-    Choose a run near the median for that query pattern. EXPLAIN indexes = 1 shows which ranges the
-    indexes can exclude. If the query reads far more granules than expected, compare the filters with
-    the order of the sorting key. Change one thing, then measure the same workload again.
+    Filter the time window to type = 'QueryFinish' AND is_initial_query = 1 for successful
+    initial executions. This excludes remote child work. Internal jobs can also be initial, so
+    keep the report filter. Count failures separately. Trace related child work by
+    initial_query_id when investigating a specific request.
 
-    Each server keeps its own log. Use clusterAllReplicas to include other nodes. If you skip
-    unavailable shards, record that the evidence is incomplete. Use SHOW PROCESSLIST to investigate a
-    query while it is running.
+    Group by normalized_query_hash to find recurring patterns. A one-day filter and a one-year
+    filter can share a hash. Compare parameters, execution counts, query_duration_ms, read_rows,
+    read_bytes, CPU and memory under similar load.
+
+    Suppose the median stays at two seconds while p95 rises from five to fifteen seconds. The
+    95th percentile describes the slow end of the distribution. Compare an actual slow execution
+    with a typical one. Check host load, concurrency and cache state. If server durations stayed
+    flat, trace the time spent fetching and displaying the result.
+
+    When reads grow, compare predicates with the sorting key. In EXPLAIN indexes = 1, Granules:
+    12/1200 means that step kept 12 of 1,200 granules. It excluded 1,188. These counts do not
+    predict elapsed time. On ClickHouse 25.9 and later, use SETTINGS use_query_condition_cache =
+    0, use_skip_indexes_on_data_read = 0 on the diagnostic query for meaningful index output.
+
+    Test one change at a time. Repeat the same workload, compare results for correctness and
+    remeasure the affected percentile.
 questions:
   - id: q1
     type: mcq
     difficulty: 1
     reviewed: false
-    source_url: https://clickhouse.com/docs/guides/clickhouse/performance-and-monitoring/diagnose-slow-queries
-    prompt: Which system table records completed queries with duration, rows read and memory use?
+    source_url: https://clickhouse.com/docs/reference/system-tables/query_log
+    prompt: >-
+      You have isolated dashboard traffic in system.query_log. Which filter keeps successful
+      initial requests and excludes child queries?
     options:
-      - system.query_log
-      - system.parts
-      - system.macros
-      - system.clusters
-    answer: 0
-    explanation: ClickHouse records completed queries in system.query_log by default.
+      - type = 'ExceptionWhileProcessing' AND is_initial_query = 1
+      - type = 'QueryStart' AND is_initial_query = 1
+      - type = 'QueryFinish' AND is_initial_query = 0
+      - type = 'QueryFinish' AND is_initial_query = 1
+    answer: 3
+    explanation: >-
+      Use QueryFinish with is_initial_query = 1 for successful initial executions. Identify
+      dashboard traffic separately, for example by a dedicated user. Internal work can also be
+      initial.
   - id: q2
     type: mcq
     difficulty: 2
     reviewed: false
-    source_url: https://clickhouse.com/docs/guides/clickhouse/performance-and-monitoring/diagnose-slow-queries
-    prompt: What does grouping by normalized_query_hash let you do?
+    source_url: https://clickhouse.com/docs/reference/system-tables/query_log
+    prompt: >-
+      Two reports differ only in their date literals and share a normalized_query_hash. What can
+      you infer?
     options:
-      - Separate recurring slow query patterns from one-off slow runs
-      - Encrypt the query text
-      - Find which replica holds the data
-      - Kill queries that run too long
-    answer: 0
-    explanation: Changing the date in a filter can leave the hash unchanged. This lets you compare runs of the same report.
+      - The two queries returned identical result sets
+      - The optimizer selected the same plan on both runs
+      - Both read the same number of rows
+      - They share a normalized query pattern
+    answer: 3
+    explanation: >-
+      Use the hash to group recurring statements, then compare the actual parameters and
+      measurements. A longer date range can read far more data.
   - id: q3
     type: mcq
     difficulty: 2
     reviewed: false
-    source_url: https://clickhouse.com/docs/guides/clickhouse/performance-and-monitoring/diagnose-slow-queries
-    prompt: What does EXPLAIN indexes = 1 help you see?
+    source_url: https://clickhouse.com/docs/reference/statements/explain
+    prompt: >-
+      An EXPLAIN indexes = 1 step shows Granules: 12/1200. How many granules remain after that
+      step?
     options:
-      - Whether and how many parts and granules the indexes let ClickHouse skip
-      - The CPU temperature during the query
-      - Which user created the table
-      - The size of the query log
-    answer: 0
-    explanation: The Indexes section of the plan shows how much data the primary and other indexes exclude.
+      - 1,200 granules
+      - 12 granules
+      - 0 granules
+      - 1,188 granules
+    answer: 1
+    explanation: >-
+      The step kept 12 of its 1,200 input granules and excluded 1,188. This is a plan count. Use
+      runtime measurements for elapsed time and rows read.
   - id: q4
     type: free_text
     difficulty: 3
     reviewed: false
     source_url: https://clickhouse.com/docs/guides/clickhouse/performance-and-monitoring/diagnose-slow-queries
-    prompt: Describe the three-step routine for diagnosing a slow query.
+    prompt: >-
+      A report took 4 seconds yesterday and 20 today. How would you establish a baseline, test a
+      cause and verify a fix?
     key_points:
-      - Identify candidate query patterns in system.query_log, grouping by normalized_query_hash
-      - Choose a representative run, for example one whose duration is near the median for that pattern
-      - Inspect the plan with EXPLAIN, including indexes, to form a hypothesis about the bottleneck
-      - Only then change the query or schema
+      - >-
+        Find comparable successful initial requests by time and query pattern. Compare parameters,
+        data range, frequency and duration.
+      - >-
+        Compare rows or bytes read, CPU and memory on a slow run and a typical run. Check for
+        changes in load or cache state.
+      - >-
+        Form a testable explanation. For example, if reads grew, inspect EXPLAIN indexes = 1 and
+        the filters against the sorting key.
+      - >-
+        Change one factor. Repeat under comparable conditions and confirm both the result and the
+        relevant performance measure.
   - id: q5
     type: application
     difficulty: 4
     reviewed: false
     source_url: https://clickhouse.com/docs/guides/clickhouse/performance-and-monitoring/diagnose-slow-queries
     prompt: >-
-      A customer on a three-node cluster says "the dashboard has been slow since Monday". You have no profile yet.
-      How do you proceed?
+      Since Monday, dashboard p95 latency has tripled on a three-node cluster while the median is
+      flat. How would you find and verify the cause?
     key_points:
-      - Query system.query_log filtered by event_time, across all nodes with clusterAllReplicas, because the log is local to each node
-      - Group by normalized_query_hash and rank patterns by median duration, executions, read bytes and memory
-      - Pick a representative run and compare its rows read, duration and memory with other runs of the same pattern
-      - Use EXPLAIN indexes = 1 to see whether granules are skipped, and form a hypothesis before changing anything
+      - >-
+        Match dashboard requests to comparable before and after windows. Collect each node's local
+        query log, for example via clusterAllReplicas, and flag any gaps.
+      - >-
+        Use successful initial requests for server latency. Compare sample counts, median and p95
+        by pattern and host. Check failures or client-side delay separately.
+      - >-
+        Compare an actual slow request with a typical one using query IDs, parameters, reads, CPU,
+        memory and concurrent work. Check child work separately if needed.
+      - >-
+        Test a cause supported by the difference. Recheck p95, result accuracy and workload volume
+        after a controlled change.

@@ -4,82 +4,122 @@ learn:
   source_urls:
     - https://clickhouse.com/docs/reference/settings/session-settings/max-memory-usage
     - https://clickhouse.com/docs/reference/settings/server-settings/settings/max-server-memory-usage
+    - https://clickhouse.com/docs/reference/system-tables/processes
+    - https://clickhouse.com/docs/reference/system-tables/query_log
+    - https://clickhouse.com/docs/reference/statements/select/group-by
   reviewed: false
   summary: |
-    Memory is limited at several levels. max_memory_usage is the most RAM a single query may use on a single
-    server (0 means unlimited). It does not look at how much memory the machine has. max_memory_usage_for_user
-    limits all queries of one user on a server, and max_server_memory_usage together with
-    max_server_memory_usage_to_ram_ratio (default 0.9, meaning 90 percent of available memory) limits the whole
-    server. Memory use is also restricted by the other limits, so the tightest one wins.
+    On a distributed query, each participating server applies max_memory_usage to the query's
+    tracked memory on that server. An 8 GiB setting does not give the entire cluster a shared 8
+    GiB budget. Some allocations are only partly tracked, so also observe actual memory
+    pressure.
 
-    You can see the current memory use of each query with SHOW PROCESSLIST. Peak memory per query is tracked and
-    written to the log. Memory for the states of some aggregate functions on String and Array arguments (min, max,
-    any, anyLast, argMin, argMax) is not fully tracked.
+    On one server, max_memory_usage_for_user covers the user's concurrent queries. Suppose that
+    limit is 12 GiB and each query is capped at 8 GiB. If the first query holds 7 GiB, the
+    second has at most 5 GiB of headroom. That amount can shrink as other allocations grow.
 
-    Limits can be set per user, for example ALTER USER name SETTINGS max_memory_usage_for_user = ... . A smaller
-    max_threads value lowers a query's memory use, and background merges need memory too: more RAM and cores
-    increase merge throughput, and vertical merging trades merge speed for lower memory.
+    The server has its own ceiling. With 100 GiB available at startup and
+    max_server_memory_usage_to_ram_ratio = 0.9, the ratio allows 90 GiB. An explicit
+    max_server_memory_usage of 48 GiB lowers the ceiling to 48 GiB. Neither setting reserves
+    RAM. Container constraints and runtime adjustments can also affect headroom.
+
+    For a running query, compare memory_usage and peak_memory_usage in system.processes. SHOW
+    PROCESSLIST also shows live work. Once a query fails, find its query ID on the affected
+    server in system.query_log or server logs. Look for ExceptionWhileProcessing, exception_code
+    and the exception text to identify which limit was reached.
+
+    A GROUP BY with millions of distinct keys can build a large aggregation state. Setting
+    max_memory_usage to zero removes the query cap. User and server limits still apply. First
+    reduce unnecessary input while preserving results. Test spilling intermediate state with
+    max_bytes_before_external_group_by and enough temporary disk space. Combining spilled
+    results still needs RAM. Retest with bounded limits and check correctness, memory, disk use,
+    runtime and effects on other queries.
 questions:
   - id: q1
     type: mcq
     difficulty: 1
     reviewed: false
     source_url: https://clickhouse.com/docs/reference/settings/session-settings/max-memory-usage
-    prompt: What does max_memory_usage limit?
+    prompt: >-
+      A distributed query runs on three servers. What does max_memory_usage bound on each server?
     options:
-      - The RAM a single query may use on a single server
-      - The RAM of the whole server
-      - The RAM all of a user's queries use across the cluster
-      - The disk space used by temporary files
-    answer: 0
-    explanation: It applies to one query on one server; user-level and server-level limits are separate settings.
+      - Tracked memory for one user on that host
+      - Tracked memory for all queries and merges on that host
+      - Tracked memory summed across the cluster
+      - Tracked memory for this query on that host
+    answer: 3
+    explanation: >-
+      The limit applies independently on each participating server. Other limits may bind earlier.
+      Some allocations are incompletely tracked.
   - id: q2
     type: mcq
     difficulty: 2
     reviewed: false
     source_url: https://clickhouse.com/docs/reference/settings/server-settings/settings/max-server-memory-usage
-    prompt: What does max_server_memory_usage_to_ram_ratio = 0.9 mean?
+    prompt: >-
+      At startup, ClickHouse sees 100 GiB of RAM. With max_server_memory_usage_to_ram_ratio = 0.9,
+      max_server_memory_usage = 48 GiB and no other constraints, what is the server ceiling?
     options:
-      - The server may use up to 90 percent of the available memory
-      - Each query may use 90 percent of its quota
-      - 90 percent of memory is reserved for merges
-      - The server restarts when it reaches 90 percent
+      - 48 GiB
+      - 43.2 GiB
+      - 90 GiB
+      - 100 GiB
     answer: 0
-    explanation: The ratio caps the server's memory as a share of all available memory; 0.9 is the default.
+    explanation: >-
+      The ratio gives a 90 GiB upper bound. The explicit 48 GiB cap is lower. It does not reserve
+      memory. Runtime headroom and container limits may vary.
   - id: q3
     type: mcq
     difficulty: 3
     reviewed: false
-    source_url: https://clickhouse.com/docs/reference/settings/session-settings/max-memory-usage
-    prompt: Where can you see how much memory a currently running query uses?
+    source_url: https://clickhouse.com/docs/reference/system-tables/processes
+    prompt: Which field shows the current tracked memory of a query that is still running?
     options:
-      - SHOW PROCESSLIST
-      - SHOW CREATE TABLE
-      - system.disks
-      - system.macros
-    answer: 0
-    explanation: SHOW PROCESSLIST shows the current memory consumption of each query; peaks are logged.
+      - system.parts.bytes_on_disk
+      - system.processes.memory_usage
+      - system.query_log.memory_usage
+      - system.processes.peak_memory_usage
+    answer: 1
+    explanation: >-
+      Use the live process row or SHOW PROCESSLIST. Peak so far can exceed the current value. Once
+      the query ends, look for its logged outcome.
   - id: q4
     type: free_text
     difficulty: 3
     reviewed: false
     source_url: https://clickhouse.com/docs/reference/settings/session-settings/max-memory-usage
-    prompt: Explain the layers of memory limits in ClickHouse and which one applies to what.
+    prompt: >-
+      On one server, a user has limits of 8 GiB per query and 12 GiB per user. One query holds 7
+      GiB steadily. If the server has room, how much can a second query use and why?
     key_points:
-      - max_memory_usage limits one query on one server
-      - max_memory_usage_for_user limits all of one user's queries on a server
-      - max_server_memory_usage and its RAM ratio limit the whole server
-      - The restrictions apply together, so the tightest limit is the one that stops a query
+      - The query setting max_memory_usage caps each query separately at 8 GiB on this server.
+      - >-
+        The shared max_memory_usage_for_user budget leaves 12 minus 7, or 5 GiB, across the user's
+        other queries.
+      - >-
+        The second query has at most 5 GiB of tracked headroom under these assumptions. It cannot
+        use the full 8 GiB.
+      - >-
+        Server limits and concurrent allocations can reduce the available headroom. No memory is
+        reserved by this calculation.
   - id: q5
     type: application
     difficulty: 4
     reviewed: false
-    source_url: https://clickhouse.com/docs/reference/settings/session-settings/max-memory-usage
+    source_url: https://clickhouse.com/docs/reference/statements/select/group-by
     prompt: >-
-      A customer's report query fails because it exceeds its memory limit. They ask you to just set the limit to
-      unlimited. What do you tell them and what do you do instead?
+      A high-cardinality GROUP BY has already failed with a memory-limit error. How would you
+      identify the limit, evaluate setting max_memory_usage to 0 and test a safer fix?
     key_points:
-      - Unlimited (0) per query does not remove the user and server limits, and an unbounded query can endanger the whole server
-      - Find the query's peak memory in the logs or SHOW PROCESSLIST and see which limit was hit
-      - Reduce what the query needs, for example fewer threads (a smaller max_threads uses less memory) or a better query shape
-      - If a bigger limit is justified, raise it deliberately for that user or profile rather than removing the limit
+      - >-
+        Find the failed query ID and relevant node in system.query_log or server logs. Check the
+        exception, tracked usage and settings for the affected scope.
+      - >-
+        Zero removes the per-query cap. A user or server cap can still stop the query, and one
+        query can consume resources needed by others.
+      - >-
+        Reduce aggregation state or rows without changing the answer, or test external aggregation
+        with max_bytes_before_external_group_by and sufficient temporary space.
+      - >-
+        Retest with bounded settings. Check the result, tracked memory, disk use, runtime and
+        impact on concurrent work. Justify any increase with measured headroom.

@@ -2,83 +2,138 @@
 concept: clickhouse.monitoring
 learn:
   source_urls:
+    - https://clickhouse.com/docs/reference/system-tables/metrics
+    - https://clickhouse.com/docs/reference/system-tables/events
+    - https://clickhouse.com/docs/reference/system-tables/asynchronous_metrics
     - https://clickhouse.com/docs/guides/oss/deployment-and-scaling/monitoring/monitoring
+    - https://clickhouse.com/docs/reference/system-tables/dashboards
+    - https://clickhouse.com/docs/interfaces/http
+    - https://clickhouse.com/docs/reference/system-tables/replicas
+    - https://clickhouse.com/docs/guides/oss/deployment-and-scaling/keeper
+    - https://clickhouse.com/docs/reference/system-tables/metric_log
+    - https://clickhouse.com/docs/reference/system-tables/asynchronous_metric_log
+    - https://clickhouse.com/docs/reference/system-tables/query_log
+    - https://clickhouse.com/docs/reference/system-tables/replication_queue
   reviewed: false
   summary: |
-    ClickHouse has built-in instruments for monitoring itself. Server metrics live in three system tables:
-    system.metrics (current values), system.events (counters of things that happened) and
-    system.asynchronous_metrics (values computed periodically). Server events are tracked in the server logs, which
-    are configured in the logger section.
+    A graph shows a spike at 14:00 yesterday. Was the server handling more requests, or were
+    requests taking longer to finish? Ten queries that each run for a minute can overlap even
+    when the arrival rate is low.
 
-    There is a built-in advanced observability dashboard at $HOST:$PORT/dashboard (it asks for a user and password)
-    showing metrics such as queries per second, CPU usage and running queries, backed by the
-    system.asynchronous_metric_log table. You can also export metrics to Graphite or Prometheus by configuring the
-    matching section of the server configuration, after setting up Graphite or Prometheus themselves.
+    For a live count, read the Query metric in system.metrics. For SELECT activity, compare two
+    samples of SelectQuery in system.events and divide the difference by elapsed seconds.
+    Counters start over when the server restarts. Treat a reset as a boundary between samples. A
+    rate alone cannot tell you how many queries ran at once. Periodically sampled values such as
+    OS memory use live in system.asynchronous_metrics.
 
-    A simple availability check is an HTTP GET to /ping, which returns 200 OK when the server is up. For
-    replication, system.replicas shows each replica's state; for Keeper, the ruok and mntr four-letter commands
-    help; and system.query_log covers query behaviour.
+    After a restart, look for retained CurrentMetric_Query samples in system.metric_log. Check
+    system.asynchronous_metric_log for historical OS signals and system.query_log for individual
+    requests. Compare the same time zone and sampling interval. If history was never recorded, a
+    current snapshot cannot recover the spike.
+
+    Open /dashboard on the configured HTTP interface with suitable credentials. Inspect chart
+    queries in system.dashboards. For longer history, configure Prometheus to scrape each node
+    and graph the measurements in Grafana. Alert separately on missing samples.
+
+    A successful GET /ping shows that the node responds over HTTP. For a two-minute freshness
+    target, follow a regular source heartbeat through ingestion to the dashboard. Alert on
+    sustained delays. Compare absolute_delay and queue_size in system.replicas across nodes.
+    Check old tasks and last_exception in system.replication_queue. If coordination looks
+    unhealthy, verify Keeper connectivity and quorum. A ruok reply alone cannot establish
+    quorum. If replicas agree, check upstream ingestion and cached results. Confirm a new
+    heartbeat reaches the dashboard on time.
 questions:
   - id: q1
     type: mcq
     difficulty: 1
     reviewed: false
-    source_url: https://clickhouse.com/docs/guides/oss/deployment-and-scaling/monitoring/monitoring
-    prompt: Which tables hold ClickHouse server metrics?
+    source_url: https://clickhouse.com/docs/reference/system-tables/metrics
+    prompt: >-
+      Which system tables give, in order, the number of queries running now, a SELECT counter
+      since startup and a periodically sampled OS metric?
     options:
-      - system.metrics, system.events and system.asynchronous_metrics
-      - system.users, system.roles and system.quotas
-      - system.parts, system.columns and system.tables
-      - system.macros, system.clusters and system.zookeeper
+      - metrics, events, asynchronous_metrics
+      - events, metrics, asynchronous_metrics
+      - metrics, asynchronous_metrics, events
+      - asynchronous_metrics, events, metrics
     answer: 0
-    explanation: Current values, event counters and periodically computed values are in these three tables.
+    explanation: >-
+      The first value is a live gauge, the second accumulates until restart and the third
+      refreshes on a schedule. All three names use the system database.
   - id: q2
     type: mcq
     difficulty: 2
     reviewed: false
     source_url: https://clickhouse.com/docs/guides/oss/deployment-and-scaling/monitoring/monitoring
-    prompt: Where is the built-in advanced observability dashboard served?
+    prompt: >-
+      Which default HTTP path opens the built-in monitoring dashboard on a self-managed ClickHouse
+      server?
     options:
-      - At $HOST:$PORT/dashboard, with a user and password
-      - At port 9181 only
-      - Only inside ClickHouse Cloud
-      - In the system.dashboard table
-    answer: 0
-    explanation: The server exposes the dashboard on its HTTP port at /dashboard.
+      - /replicas_status
+      - /play
+      - /dashboard
+      - /metrics
+    answer: 2
+    explanation: >-
+      Use /dashboard on the configured HTTP interface with suitable credentials. The chart
+      definitions in system.dashboards can query different sources.
   - id: q3
     type: mcq
     difficulty: 2
     reviewed: false
-    source_url: https://clickhouse.com/docs/guides/oss/deployment-and-scaling/monitoring/monitoring
-    prompt: What is the simplest way to check over HTTP that a server is available?
+    source_url: https://clickhouse.com/docs/interfaces/http
+    prompt: A direct GET /ping returns HTTP 200 from one node. What has the probe established?
     options:
-      - An HTTP GET request to /ping, which returns 200 OK
-      - A POST to /dashboard
-      - Reading system.parts
-      - Running OPTIMIZE TABLE
+      - The node answered the HTTP health check
+      - Keeper has a quorum for committing writes
+      - A query can reach all shards
+      - All replicated parts have arrived
     answer: 0
-    explanation: /ping answers 200 OK when the server is available.
+    explanation: >-
+      The endpoint checks HTTP responsiveness at that moment. Validate data freshness, distributed
+      reads and coordination separately.
   - id: q4
     type: free_text
     difficulty: 3
     reviewed: false
-    source_url: https://clickhouse.com/docs/guides/oss/deployment-and-scaling/monitoring/monitoring
-    prompt: What built-in options do you have for monitoring a self-managed ClickHouse server?
+    source_url: https://clickhouse.com/docs/reference/system-tables/metric_log
+    prompt: >-
+      Yesterday at 14:00 the number of running queries spiked. The server has since restarted. How
+      would you compare that spike with current activity? Could a SELECT counter alone tell you
+      the same thing?
     key_points:
-      - The system.metrics, system.events and system.asynchronous_metrics tables
-      - The built-in dashboard at /dashboard, backed by system.asynchronous_metric_log
-      - Exporting metrics to Prometheus or Graphite through server configuration
-      - An availability check with HTTP GET /ping
+      - >-
+        Read system.metrics for current query concurrency. A simultaneous count and the number of
+        queries started in an interval measure different things.
+      - >-
+        Treat system.events as counters since startup. Calculate rates from differences over time
+        and handle resets. A new snapshot cannot reconstruct yesterday.
+      - >-
+        Use retained system.metric_log samples or monitoring history for the relevant time window.
+        Use system.asynchronous_metric_log for periodic signals or system.query_log for individual
+        requests when available.
+      - >-
+        Graph the same measure and interval in the dashboard or a monitoring tool. Check time
+        zone, coverage and missing history.
   - id: q5
     type: application
     difficulty: 4
     reviewed: false
-    source_url: https://clickhouse.com/docs/guides/oss/deployment-and-scaling/monitoring/monitoring
+    source_url: https://clickhouse.com/docs/reference/system-tables/replicas
     prompt: >-
-      A customer already runs Prometheus and Grafana and wants alerts for their replicated ClickHouse cluster.
-      What would you set up and what would you also check outside the metrics export?
+      Every node answers /ping, but a dashboard reading replicated tables is ten minutes behind.
+      The target is two minutes. What would you alert on in Prometheus and Grafana, and how would
+      you isolate the cause?
     key_points:
-      - Enable the Prometheus export in the server configuration and scrape it from the existing Prometheus
-      - Alert on health from system.metrics, system.events and system.asynchronous_metrics
-      - Use the /ping endpoint for availability checks
-      - Also watch replication state in system.replicas and the health of Keeper, for example with its ruok and mntr commands
+      - >-
+        Collect per-node metrics and check target health and sample age. Probe the latest expected
+        data at the source and on the dashboard read path.
+      - >-
+        Alert on sustained breaches of the two-minute freshness target and separately on missing
+        observations. A successful HTTP check only confirms reachability.
+      - >-
+        Compare system.replicas delay and queue state across replicas. Inspect old entries,
+        retries or last_exception in system.replication_queue.
+      - >-
+        Check Keeper connectivity and quorum when indicated. Distinguish replication from upstream
+        ingestion or caching, then verify fresh reads and alert recovery.

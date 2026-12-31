@@ -3,81 +3,129 @@ concept: clickhouse.query-parallelism
 learn:
   source_urls:
     - https://clickhouse.com/docs/reference/settings/session-settings/max-threads
+    - https://clickhouse.com/docs/reference/system-tables/merges
+    - https://clickhouse.com/docs/reference/system-tables/part_log
     - https://clickhouse.com/docs/concepts/core-concepts/merges
+    - https://clickhouse.com/docs/reference/system-tables/settings
+    - https://clickhouse.com/docs/guides/clickhouse/performance-and-monitoring/diagnose-slow-queries
+    - https://clickhouse.com/docs/reference/system-tables/query_log
   reviewed: false
   summary: |
-    If eight workers each read a block to satisfy LIMIT 10, one worker might have found all ten rows on
-    its own. Lowering max_threads for short queries can reduce that extra work and the memory needed for
-    parallel reads.
+    A lookup needs ten matching rows. If the first block contains all ten, a single reader may
+    finish before other workers need to read anything. With several workers, extra blocks may
+    already be in flight when LIMIT 10 is satisfied. Fewer workers can reduce wasted reads and
+    memory. A full scan or a query that must sort all matches may benefit from more parallelism.
 
-    The setting caps parallel query processing. Threads fetching remote data have separate controls. The
-    default depends on available hardware. An x86 host with fewer than 32 cores and simultaneous
-    multithreading can count logical cores. Under memory pressure,
-    max_threads_min_free_memory_per_thread can reduce parallelism further.
+    Check SELECT value FROM system.settings WHERE name = 'max_threads' in the relevant session.
+    Check the query for overrides too. Automatic values depend on the available hardware and
+    deployment. With max_threads = 8, a parallel processing stage can use up to eight workers.
+    Limited work or memory pressure can reduce that number. Fetching data from remote servers
+    has separate controls.
 
-    Compare CPU counters in the ProfileEvents column of system.query_log before changing a user profile.
-    Remember that background merges also need CPU and that replicated tables use a separate pool to
-    fetch parts.
+    When dashboards slow down, compare CPU time and elapsed time. A query can spend time waiting
+    for I/O. In system.query_log, add ProfileEvents['UserTimeMicroseconds'] and
+    ProfileEvents['SystemTimeMicroseconds'] for CPU time. Group by initial user, query pattern,
+    host and time window. Keep request latency separate from per-node work. Avoid adding child
+    counters to totals that already include them.
+
+    Check system.merges with is_mutation = 0 for running merges and their progress. Compare new
+    parts with completed MergeParts events in system.part_log when available. Look for CPU, I/O
+    or memory pressure before adding resources.
+
+    Test a lower max_threads for the ad hoc profile. If too many queries run together, test a
+    concurrency limit separately. Compare dashboard p95, ad hoc throughput, CPU, peak memory and
+    the merge backlog under similar load. Revert changes that shift excessive delay to another
+    workload.
 questions:
   - id: q1
     type: mcq
     difficulty: 1
     reviewed: false
     source_url: https://clickhouse.com/docs/reference/settings/session-settings/max-threads
-    prompt: By default, how many threads can one query use for processing (max_threads)?
+    prompt: A local SELECT has max_threads = 8. What does the setting control?
     options:
-      - The number of hardware threads (CPU cores) available to ClickHouse
-      - Exactly one
-      - Always 64
-      - Half of the cores
-    answer: 0
-    explanation: max_threads defaults to the available hardware threads (with a special case for SMT on small x86 CPUs).
+      - Eight CPU cores reserved for the query
+      - Eight simultaneous user queries
+      - Up to eight query processing threads
+      - Eight workers for background merges
+    answer: 2
+    explanation: >-
+      It caps parallel processing for this query. The engine can use fewer workers. Threads
+      fetching data from remote servers are outside this setting.
   - id: q2
     type: mcq
     difficulty: 2
     reviewed: false
     source_url: https://clickhouse.com/docs/reference/settings/session-settings/max-threads
-    prompt: What is a side effect of lowering max_threads for a query?
+    prompt: >-
+      A simple LIMIT 10 scan can stop after its first block. Why might fewer processing threads
+      help?
     options:
-      - The query uses less memory
-      - The query uses more disk
-      - The query is replicated to fewer nodes
-      - The query ignores its WHERE clause
-    answer: 0
-    explanation: The smaller the max_threads value, the less memory the query consumes.
+      - They shrink the blocks stored on disk
+      - They can avoid reading extra blocks in parallel
+      - They reduce the number of rows stored per granule
+      - They let ClickHouse omit filtering on later blocks
+    answer: 1
+    explanation: >-
+      Several workers may start reading before the limit is satisfied. Less parallel work can save
+      memory here. A full scan or a global sort may behave differently.
   - id: q3
     type: mcq
     difficulty: 2
     reviewed: false
-    source_url: https://clickhouse.com/docs/concepts/core-concepts/merges
-    prompt: What helps increase background merge throughput?
+    source_url: https://clickhouse.com/docs/reference/system-tables/merges
+    prompt: >-
+      New parts are arriving faster than merges finish. Where can you check the progress of
+      ordinary merges running right now?
     options:
-      - More CPU cores and more RAM
-      - Fewer, larger inserts of one row each
-      - Setting max_threads to 1
-      - Disabling the primary index
+      - system.merges with is_mutation = 0
+      - system.part_log with event_type = 'MergeParts'
+      - system.parts with active = 0
+      - system.merges with is_mutation = 1
     answer: 0
-    explanation: The merges guide notes that more cores and RAM raise merge throughput.
+    explanation: >-
+      Inspect active merge work before recommending resources. Completed merge history can help
+      estimate throughput. Check incoming part rate, CPU, I/O and memory before deciding what
+      limits it.
   - id: q4
     type: free_text
     difficulty: 3
     reviewed: false
     source_url: https://clickhouse.com/docs/reference/settings/session-settings/max-threads
-    prompt: What does max_threads control, what is its default, and when might you lower it?
+    prompt: >-
+      How would you check the current max_threads value and decide whether to lower it for a short
+      lookup or a large scan?
     key_points:
-      - It is the maximum number of query processing threads, excluding threads fetching from remote servers
-      - By default it matches the number of CPU cores (hardware threads) available to ClickHouse
-      - Lower it for queries that finish quickly because of a LIMIT, or to reduce memory use
+      - >-
+        Check system.settings for the relevant user and session, including any query override.
+        Automatic values depend on the available hardware and deployment.
+      - >-
+        Explain that the setting limits parallel query processing. Remote fetch threads have
+        separate controls and actual parallelism can be lower.
+      - >-
+        An early limit can avoid surplus reads with fewer workers. A large scan may benefit from
+        more parallel work when resources allow.
+      - >-
+        Compare runtime, CPU, peak tracked memory and throughput under similar load. Keep a scoped
+        change only if the trade-off is worthwhile.
   - id: q5
     type: application
     difficulty: 4
     reviewed: false
-    source_url: https://clickhouse.com/docs/reference/settings/session-settings/max-threads
+    source_url: https://clickhouse.com/docs/guides/clickhouse/performance-and-monitoring/diagnose-slow-queries
     prompt: >-
-      At peak hours a shared cluster is CPU-bound because many heavy ad hoc queries run alongside the customer's
-      dashboards. How would you find the culprits and reduce their impact?
+      At peak time, ad hoc queries compete with dashboards for CPU. How would you attribute CPU
+      use, test a targeted limit and check whether it helped?
     key_points:
-      - Use system.query_log to find the heavy queries and users, including their CPU time in ProfileEvents
-      - Give the ad hoc users their own settings, for example a lower max_threads, through a user or settings profile
-      - Lower max_threads also reduces memory use, which protects the dashboards
-      - Remember that background merges also use CPU and need headroom
+      - >-
+        Group logged work by initial user, pattern, host and time window. Use CPU counters such as
+        UserTimeMicroseconds plus SystemTimeMicroseconds in ProfileEvents.
+      - >-
+        Keep request latency separate from per-node CPU accounting. Avoid counting child work
+        twice. Check query concurrency and background merges.
+      - >-
+        Test a lower max_threads in the ad hoc profile or cap that workload's concurrency. Explain
+        the difference between workers per query and simultaneous queries.
+      - >-
+        Compare dashboard p95, CPU, ad hoc throughput and merge backlog under a similar load. Roll
+        back if the overall trade-off is poor.
