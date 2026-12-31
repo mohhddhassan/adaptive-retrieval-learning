@@ -6,37 +6,58 @@ questions:
     difficulty: 3
     reviewed: false
     source_url: https://clickhouse.com/docs/engines/table-engines/mergetree-family/replication
-    prompt: A customer asks whether adding replicas will spread their data across more servers for capacity. What is the accurate answer?
+    prompt: >-
+      Two shards each hold a different 500 GB slice on two replicas. A third replica joins each
+      shard. Ignoring overhead, how much distinct data is there after sync?
     options:
-      - Replication copies data for availability and does not depend on sharding; capacity comes from sharding
-      - Yes, every replica stores a different slice of the data
-      - Replicas replace the need for Keeper
-      - Replication only works inside one server
-    answer: 0
-    explanation: Replication duplicates data; sharding splits it. They are independent.
+      - 500 GB across the cluster
+      - 1,000 GB across the cluster
+      - 3,000 GB across the cluster
+      - 1,500 GB across the cluster
+    answer: 1
+    explanation: >-
+      The extra replicas bring physical copies to about 3,000 GB. Each shard still contributes 500
+      GB of distinct data.
   - id: q2
     type: application
     difficulty: 4
     reviewed: false
-    source_url: https://clickhouse.com/docs/engines/table-engines/special/distributed
+    source_url: https://clickhouse.com/docs/engines/table-engines/mergetree-family/replication
     prompt: >-
-      A customer wants a self-managed cluster with two shards of two replicas each, queried through one table name.
-      Describe the building blocks you would set up.
+      Design a self-managed cluster with two shards and two replicas per shard. How would you
+      expose one table and prove the topology works?
     key_points:
-      - A cluster definition with the same shards and replicas on every host
-      - ReplicatedMergeTree tables created ON CLUSTER with shard and replica macros in a unique Keeper path
-      - A Keeper ensemble for replica metadata and distributed DDL
-      - A Distributed table over the local tables with a sharding_key, and internal_replication=true on the shards
+      - >-
+        Define the same shard and replica membership on each host. Provide a healthy Keeper
+        ensemble.
+      - >-
+        Use ReplicatedMergeTree locally with matching paths within a shard, distinct paths across
+        shards and unique replica names per path.
+      - >-
+        Expose a Distributed table over the local tables. Choose a suitable sharding key and set
+        internal_replication = true for replicated targets.
+      - >-
+        Check known keys for shard placement and replica convergence. Verify the distributed count
+        and test one replica offline.
   - id: q3
     type: application
     difficulty: 5
     reviewed: false
-    source_url: https://clickhouse.com/docs/concepts/features/operations/insert/inserting-data
+    source_url: https://clickhouse.com/docs/engines/table-engines/special/distributed
     prompt: >-
-      The customer will ingest from many application servers. How do you advise them to write data into the cluster,
-      and what do you tell them about durability?
+      A background Distributed insert returns success before the destination receives the rows.
+      How does that differ from writing directly to a replicated shard, and when would you use
+      quorum?
     key_points:
-      - Prefer inserting directly into the local replicated tables, balancing across nodes on the client, with internal_replication=true
-      - Inserting through a Distributed table also works, and by default it stores data first and sends it to shards in the background
-      - Replication is asynchronous, so data written to only one replica can be lost if that server is lost
-      - insert_quorum makes an insert wait for several replicas to confirm
+      - >-
+        Success can mean local queuing. Inspect system.distribution_queue and forwarding errors
+        before assuming arrival.
+      - >-
+        Direct writers must choose the right shard. internal_replication controls Distributed
+        forwarding within a shard. The client still owns direct routing.
+      - >-
+        Foreground forwarding waits for destination inserts. Normal asynchronous replication means
+        one acknowledgement need not imply multiple copies.
+      - >-
+        Require insert_quorum on the replicated target writes for multiple acknowledgements. Test
+        setting propagation, timeouts and retries.

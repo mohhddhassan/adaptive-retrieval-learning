@@ -5,38 +5,58 @@ questions:
     type: mcq
     difficulty: 3
     reviewed: false
-    source_url: https://clickhouse.com/docs/guides/clickhouse/performance-and-monitoring/diagnose-slow-queries
-    prompt: A dashboard query now reads nearly every row of the table. Which tool shows whether the indexes skip any data?
+    source_url: https://clickhouse.com/docs/reference/statements/explain
+    prompt: >-
+      A MergeTree query filters on tenant_id. Which diagnostic shows how many granules remain
+      after primary index filtering?
     options:
-      - EXPLAIN indexes = 1
-      - SHOW GRANTS
-      - SYSTEM FLUSH LOGS
-      - KEEPER mntr
-    answer: 0
-    explanation: EXPLAIN with indexes shows how many parts and granules the indexes exclude; no Indexes section means the whole table is read.
+      - SELECT count() from the table's active parts
+      - SHOW CREATE TABLE for the source table
+      - EXPLAIN PIPELINE for the parallel execution stages
+      - EXPLAIN indexes = 1 for the filtered SELECT
+    answer: 3
+    explanation: >-
+      Inspect the PrimaryKey step and its granule counts. Compare the plan with actual reads. On
+      25.9 and later follow the EXPLAIN guidance for diagnostic cache and index settings.
   - id: q2
     type: application
     difficulty: 4
     reviewed: false
     source_url: https://clickhouse.com/docs/guides/clickhouse/performance-and-monitoring/diagnose-slow-queries
     prompt: >-
-      A customer's key dashboard query was fast at 50 million rows and is slow at 3 billion. Walk through how you
-      investigate.
+      A dashboard grew from 50 million to 3 billion rows. Median latency is steady, but p95
+      doubled. How would you decide whether to change the query or the schema?
     key_points:
-      - Find the query pattern in system.query_log by normalized_query_hash and compare duration, read_rows and memory over time
-      - Choose a representative run and inspect it with EXPLAIN, including indexes
-      - If the plan reads the whole table, the filter does not match the table's sorting key, so the primary index cannot skip granules
-      - Form a hypothesis first, then change the query or schema, such as the ORDER BY, and measure again
+      - >-
+        Identify the dashboard workload and compare equivalent windows on all relevant hosts. Use
+        successful initial requests for latency and count failures separately.
+      - >-
+        Group by normalized_query_hash. Compare slow and typical requests, including parameters,
+        read bytes, CPU, memory and concurrent work.
+      - >-
+        Check pruning with EXPLAIN indexes = 1. If reads are similar, investigate contention,
+        caches and client delay before redesigning storage.
+      - >-
+        Test one change under comparable load. Check result equivalence, p95 and the cost to other
+        queries or writes.
   - id: q3
     type: application
     difficulty: 5
     reviewed: false
     source_url: https://clickhouse.com/docs/concepts/core-concepts/primary-indexes
     prompt: >-
-      The EXPLAIN output shows the table is read almost entirely for a query filtering on a column that is not at
-      the start of the sorting key. Explain why in terms of parts and granules and what you can propose.
+      A table is ordered and indexed by (event_date, tenant_id). A tenant-only query keeps 9,800
+      of 10,000 granules. What does that show, and how could you reduce reads?
     key_points:
-      - Rows in each part are sorted by the sorting key and the sparse primary index points at granules of 8192 rows by default
-      - A filter on a column that does not match the leading sorting key columns cannot let ClickHouse skip many granules
-      - Options include reordering or redesigning the sorting key for the dominant query pattern
-      - Check the effect again with EXPLAIN indexes = 1 and the rows read in the query log
+      - >-
+        Only 200 granules were excluded at this step. Granule counts do not directly measure rows
+        returned or runtime.
+      - >-
+        Dates lead the order. A tenant can occur across many dates, so a tenant-only predicate may
+        leave many candidate ranges.
+      - >-
+        Test a date bound only if it preserves the request. Consider a projection or an
+        alternative order starting with tenant_id for frequent tenant lookups.
+      - >-
+        Compare selected granules, actual bytes read, latency and results. Weigh extra storage and
+        write cost against other query patterns.

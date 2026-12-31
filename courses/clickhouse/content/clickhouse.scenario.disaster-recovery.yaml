@@ -6,37 +6,57 @@ questions:
     difficulty: 3
     reviewed: false
     source_url: https://clickhouse.com/docs/concepts/features/backup-restore/local-disk
-    prompt: A customer deleted a base backup to save space but kept the incrementals. What is the consequence?
+    prompt: >-
+      A retained incremental references a deleted full backup. A newer, unrelated full backup
+      exists. How could you restore the original recovery point?
     options:
-      - The incrementals cannot be restored, because they depend on the base backup
-      - Nothing, incrementals are self-contained
-      - Only the newest incremental is affected
-      - ClickHouse regenerates the base from Keeper
-    answer: 0
-    explanation: An incremental backup stores only changes, so the base must be kept available.
+      - Substitute the newest full backup from the same table
+      - Take a new full backup and link the old incremental to it
+      - Recover the referenced base and restore the incremental
+      - Restore the incremental alone into a new empty database
+    answer: 2
+    explanation: >-
+      The referenced base must be available. If it cannot be recovered, identify another complete
+      recovery path and quantify the gap.
   - id: q2
     type: application
     difficulty: 4
     reviewed: false
-    source_url: https://clickhouse.com/docs/concepts/features/backup-restore/s3-endpoint
+    source_url: https://clickhouse.com/docs/concepts/features/backup-restore/local-disk
     prompt: >-
-      Design a backup and restore-test routine for a customer with large tables who wants low storage cost and
-      confidence that restores work.
+      A team accepts 30 minutes of data loss and wants service back within two hours. How would
+      you test a storage-efficient backup plan against both goals?
     key_points:
-      - Periodic base backups plus incremental backups with base_backup, written to an S3 endpoint or an allowed disk
-      - Keep each base backup for as long as incrementals depend on it
-      - Restore only needs the incremental backup named, because the base is included
-      - Regularly restore into a new table name and compare it with the source to prove the backup works
+      - >-
+        Schedule full backups and incrementals so the latest recoverable point stays within 30
+        minutes, allowing for runtime and failures.
+      - >-
+        Monitor completion and preserve each dependency in independent storage. Alert if the
+        newest usable point becomes too old.
+      - >-
+        Restore into isolation, including all required shards and dependencies. Compare schema and
+        business totals at a recorded checkpoint.
+      - >-
+        Time recovery through application validation against the two-hour target. Adjust the
+        chain, capacity or procedure after each drill.
   - id: q3
     type: application
     difficulty: 5
     reviewed: false
     source_url: https://clickhouse.com/docs/concepts/features/backup-restore/local-disk
     prompt: >-
-      The customer wants to back up to an S3 bucket that is also configured as a disk for their MergeTree tables.
-      What do you warn them about, and what is the correct setup?
+      A proposal reuses the MergeTree S3 disk for native backups. How would you separate live data
+      from recovery copies and verify the destination?
     key_points:
-      - A disk used for BACKUP and RESTORE should not be used for MergeTree data itself
-      - Configure a separate disk for backups and list it as an allowed disk in the backups section
-      - BACKUP ... TO Disk('name', 'path') then works the same way as for a local disk
-      - Alternatively back up to an S3 endpoint with credentials
+      - >-
+        Keep the data disk separate from the backup disk. Check the impact of shared credentials,
+        retention and deletion policies.
+      - >-
+        Use a dedicated supported backup disk permitted in backups.allowed_disk, or use a direct
+        S3 backup endpoint.
+      - >-
+        Choose an independent location with appropriate access controls. Verify that the recovery
+        environment can read the objects and required bases.
+      - >-
+        Check completion, restore into isolation and compare known rows. An object upload alone
+        cannot demonstrate recoverability.

@@ -6,37 +6,57 @@ questions:
     difficulty: 3
     reviewed: false
     source_url: https://clickhouse.com/docs/guides/oss/update
-    prompt: What is the main risk of running new features right after upgrading production?
+    prompt: >-
+      A team wants to enable a new on-disk feature during a rolling upgrade. What risk matters
+      most to the fallback plan?
     options:
-      - Once new features are used, downgrading will not work
-      - The query log stops recording
-      - Keeper nodes restart themselves
-      - All replicas become read-only
+      - Older binaries may be unable to read the new state
+      - Every replica immediately restarts its Keeper session
+      - All parts lose their sorting key
+      - The upgrade removes every existing settings profile
     answer: 0
-    explanation: Test new or experimental features on a separate server first, since a downgrade stops working after use.
+    explanation: >-
+      Delay incompatible changes. Test fallback with the actual data and metadata formats before
+      assuming older binaries can resume service.
   - id: q2
     type: application
     difficulty: 4
     reviewed: false
     source_url: https://clickhouse.com/docs/guides/oss/update
     prompt: >-
-      Write the upgrade plan you would give a customer for a three-replica production shard, including what to
-      verify before and during.
+      A production shard has three replicas and requires two acknowledgements per insert. How
+      would you roll out an upgrade, and what would make you pause?
     key_points:
-      - "Before: configuration changes are in config.d, and the changelogs between the current and target versions are read for breaking changes"
-      - "Before: new features are tested on a separate server running the target version"
-      - "During: upgrade one replica at a time, wait for Keeper to show stability, then continue; never all replicas of a shard at once"
-      - "Afterwards: check the Keeper and ClickHouse logs, and upgrade Keeper separately only if needed"
+      - >-
+        Keep server overrides in config.d and review breaking changes. Verify backups, routing and
+        a tested recovery plan.
+      - >-
+        Rehearse the target version with realistic traffic. Confirm two healthy writable replicas
+        can sustain the load and required acknowledgements.
+      - >-
+        Drain one replica at a time. Verify version, Keeper session, catch-up and successful reads
+        and writes before proceeding.
+      - >-
+        Check server and Keeper logs. Pause on failed quorum writes, rising lag or degraded
+        service. Schedule Keeper changes separately.
   - id: q3
     type: application
     difficulty: 5
     reviewed: false
     source_url: https://clickhouse.com/docs/guides/oss/update
     prompt: >-
-      Mid-upgrade the logs show errors about data not being byte-identical after a merge between replicas. Should
-      the customer panic, and what do you check?
+      During a rolling upgrade a log reports a merge result that differs between replicas. When
+      could this be transient, and when should the rollout stop?
     key_points:
-      - Such errors are expected while replicas run different versions in a replicated setup and stop once all replicas run the same version
-      - Confirm the versions are within the compatibility window of about one year
-      - Continue the rolling upgrade, one replica at a time, and re-check the logs afterwards
-      - If errors persist after all replicas match, investigate further
+      - >-
+        Capture the exact message, part, versions and timing. The documented mixed-version merge
+        mismatch can be temporary.
+      - >-
+        Check replication queue exceptions, progress, replica health and application results.
+        Distinguish a recovered retry from persistent failure.
+      - >-
+        Proceed one replica at a time only if health checks pass. Pause on repeated failures,
+        divergent results or growing backlog.
+      - >-
+        Recheck after version convergence. Investigate persistent errors with preserved logs and
+        part evidence before attempting any repair.

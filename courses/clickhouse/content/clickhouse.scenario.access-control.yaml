@@ -6,37 +6,57 @@ questions:
     difficulty: 3
     reviewed: false
     source_url: https://clickhouse.com/docs/concepts/features/security/access-rights
-    prompt: An admin created users in users.xml and now wants to manage the same users with SQL. What is the rule?
+    prompt: >-
+      An analyst account is declared in users.xml. The team wants SQL management without
+      disrupting existing clients. Which transition respects entity ownership?
     options:
-      - The same access entity cannot be managed by both methods at once
-      - Both methods always merge automatically
-      - SQL-driven control is never available in self-managed ClickHouse
-      - Only the default user can be managed with SQL
-    answer: 0
-    explanation: You can use both methods side by side for different entities, but not for the same entity.
+      - Mirror changes in both stores
+      - Test a separate SQL identity before switching
+      - Create a second definition of the same account in SQL
+      - Add SQL grants to override the current XML definition
+    answer: 1
+    explanation: >-
+      Different entities can use different stores. Verify the replacement and move dependencies
+      before retiring the old identity.
   - id: q2
     type: application
     difficulty: 4
     reviewed: false
     source_url: https://clickhouse.com/docs/concepts/features/security/access-rights
     prompt: >-
-      A new customer gets a ClickHouse server with only the default user. Describe how you would put proper access
-      control in place for a team of analysts and an administrator.
+      A new installation uses a shared default login. How would you move to named administration
+      and analyst roles without locking out the team?
     key_points:
-      - Enable SQL-driven access control for the default user, log in, and create the needed users
-      - Create an administrator with GRANT ALL ON *.* ... WITH GRANT OPTION
-      - Create roles with the right privileges and grant them to the analysts
-      - Then restrict the default user and disable SQL-driven management for it
+      - >-
+        Inventory service dependencies and access configuration. Secure a trusted bootstrap path
+        and enable SQL management where needed.
+      - >-
+        Create a named administrator with required management and delegation rights. Verify it in
+        a separate session before restricting existing access.
+      - >-
+        Give named analysts a role with only required SELECT grants. Check effective grants and
+        test a denied operation.
+      - >-
+        Migrate dependent clients. Restrict the default account and remove temporary bootstrap
+        privileges. Retain a tested recovery path.
   - id: q3
     type: application
     difficulty: 5
     reviewed: false
-    source_url: https://clickhouse.com/docs/concepts/features/security/access-rights
+    source_url: https://clickhouse.com/docs/reference/statements/create/row-policy
     prompt: >-
-      A partner needs read access to only their own rows and a cap on how much they can query. What combination of
-      access entities do you use, and what is the caveat?
+      A partner should see only its own rows and has an hourly query allowance. It also inherits a
+      broad reporting role. How would you verify isolation before granting access?
     key_points:
-      - A role or user with SELECT privilege on the table
-      - A row policy that filters the table to the partner's rows
-      - A settings profile or user settings for limits such as memory, and a quota for limits over time
-      - Row policies only make sense for read-only access; a user who can modify tables or copy partitions can bypass them
+      - >-
+        Inspect inherited grants and alternate data paths. Remove broader access and keep the
+        partner read-only across the server.
+      - >-
+        Apply a tenant row policy and inspect overlapping policies. Multiple permissive filters
+        can widen visibility.
+      - >-
+        Key the quota to the intended budget. A per-user key gives separate allowances to separate
+        logins.
+      - >-
+        Test allowed and forbidden tenant IDs with fresh uncached reads. Confirm unrelated tables
+        and writes are denied and counters behave as intended.

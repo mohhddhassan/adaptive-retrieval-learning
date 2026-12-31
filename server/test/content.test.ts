@@ -181,6 +181,57 @@ describe('the bundled ClickHouse course', () => {
     expect(points('disk-usage.q5')).toContain('15% remains available');
   });
 
+  test('operations and practical scenarios retain their answers after shuffling', () => {
+    const operations = core.filter((c) => c.sessionId === 'operations');
+    const questions = [...operations, ...scenario].flatMap((c) => c.questions);
+    expect(questions).toHaveLength(45);
+    const mcqs = questions.filter((q) => q.type === 'mcq');
+    const keys = Object.fromEntries(mcqs.map((q) => [q.id, q.options![q.answer!]]));
+    expect(keys).toEqual({
+      'clickhouse.access-control.q1': 'A role with the required privileges',
+      'clickhouse.access-control.q2': 'An hourly quota keyed by user_name',
+      'clickhouse.access-control.q3': 'WITH GRANT OPTION for that SELECT',
+      'clickhouse.backup.q1': "base_backup = Disk('archive', 'weekly.zip')",
+      'clickhouse.backup.q2': 'Restore Tuesday with Sunday still accessible',
+      'clickhouse.backup.q3': 'The backups.allowed_disk entries',
+      'clickhouse.deployment.q1': 'In a separate file under config.d/',
+      'clickhouse.deployment.q2': 'Test intermediate releases with shorter version gaps',
+      'clickhouse.deployment.q3': 'Keep Keeper stable and schedule it separately',
+      'clickhouse.scenario.data-loading.q1': 'Read the object with s3() and LIMIT 10',
+      'clickhouse.scenario.too-many-parts.q1': 'Active part counts and sizes by partition over time',
+      'clickhouse.scenario.slow-dashboard.q1': 'EXPLAIN indexes = 1 for the filtered SELECT',
+      'clickhouse.scenario.memory-limit.q1': 'The query reached its tracked limit on this server',
+      'clickhouse.scenario.disk-pressure.q1': 'The new part and its inputs coexist during replacement',
+      'clickhouse.scenario.cluster-design.q1': '1,000 GB across the cluster',
+      'clickhouse.scenario.readonly-replica.q1': 'is_readonly and is_session_expired in system.replicas',
+      'clickhouse.scenario.access-control.q1': 'Test a separate SQL identity before switching',
+      'clickhouse.scenario.disaster-recovery.q1': 'Recover the referenced base and restore the incremental',
+      'clickhouse.scenario.upgrade.q1': 'Older binaries may be unable to read the new state',
+    });
+    for (const q of mcqs) {
+      const choices = q.options!;
+      expect(choices.some((s, i) => i !== q.answer && s.length >= choices[q.answer!].length), q.id).toBe(true);
+    }
+  });
+
+  test('operations and scenario checklists retain recovery dependencies and checks before proceeding', () => {
+    const operations = core.filter((c) => c.sessionId === 'operations');
+    expect(operations).toHaveLength(3);
+    const questions = [...operations, ...scenario].flatMap((c) => c.questions);
+    const written = questions.filter((q) => q.type !== 'mcq');
+    expect(written).toHaveLength(26);
+    for (const q of written) expect(q.keyPoints, q.id).toHaveLength(4);
+    const points = (id: string) => written.find((q) => q.id === 'clickhouse.' + id)!.keyPoints!.join(' ');
+    expect(points('access-control.q4')).toContain('user_name');
+    expect(points('backup.q4')).toContain('Sunday accessible');
+    expect(points('deployment.q4')).toContain('write quorum');
+    expect(points('scenario.too-many-parts.q2')).toContain('wait_for_async_insert = 1');
+    expect(points('scenario.cluster-design.q3')).toContain('system.distribution_queue');
+    expect(points('scenario.readonly-replica.q2')).toContain('is_session_expired');
+    expect(points('scenario.disaster-recovery.q2')).toContain('30 minutes');
+    expect(points('scenario.upgrade.q3')).toContain('Pause');
+  });
+
   test('every core concept has a learn step with a source, and at least 3 questions', () => {
     for (const c of core) {
       expect(c.learn, c.id).not.toBeNull();

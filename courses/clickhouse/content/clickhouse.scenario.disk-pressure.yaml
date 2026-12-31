@@ -6,37 +6,55 @@ questions:
     difficulty: 3
     reviewed: false
     source_url: https://clickhouse.com/docs/concepts/core-concepts/merges
-    prompt: Disk usage spikes during heavy merges and drops again a few minutes later. What is the likely explanation?
+    prompt: >-
+      During a large merge, disk use rises and later falls. What explains the temporary increase
+      even with no new inserts?
     options:
-      - Merged parts are written before the source parts are deleted, which happens after old_parts_lifetime
-      - The query log is being rewritten
-      - Keeper snapshots are copied to the data disk
-      - Replicas are exchanging full backups
-    answer: 0
-    explanation: Inactive parts are deleted after old_parts_lifetime, 8 minutes by default, so usage is temporarily higher.
+      - The merge creates a permanent second copy of each partition
+      - Source parts are retained until the next server restart
+      - Every merge creates a complete backup on the same disk
+      - The new part and its inputs coexist during replacement
+    answer: 3
+    explanation: >-
+      The inputs become inactive after the replacement is committed. Cleanup also depends on
+      retention and readers releasing their references.
   - id: q2
     type: application
     difficulty: 4
     reviewed: false
     source_url: https://clickhouse.com/docs/reference/system-tables/storage_policies
     prompt: >-
-      A customer's fastest disks are almost full, and inserts occasionally fail with NOT_ENOUGH_SPACE. Give them a
-      short-term and a long-term plan.
+      A hot volume reports free space but inserts intermittently fail with NOT_ENOUGH_SPACE. How
+      would you stabilise ingestion and prevent a recurrence?
     key_points:
-      - Short term, free or add space and check system.storage_policies to see which volumes and limits the table's policy has
-      - Long term, add a second volume (cold or object storage) to the policy and attach it with storage_policy
-      - Use move_factor for automatic moves when free space gets low, and TTL ... TO VOLUME for age-based moves
-      - Watch the background moves in system.moves and keep headroom for merges
+      - >-
+        Check the failing host, requested allocation, unreserved_space in system.disks, policy
+        membership, part size limits and minimum free-space settings.
+      - >-
+        Inspect active and inactive parts, merges and temporary work. Reduce incoming pressure or
+        add eligible capacity without deleting managed files.
+      - >-
+        Check whether another volume can accept the part. Plan capacity and tiering using
+        move_factor for pressure or a move TTL for age.
+      - >-
+        Verify successful inserts and actual part placement. Alert on remaining headroom and
+        growth before merges or new writes run out of space.
   - id: q3
     type: application
     difficulty: 5
     reviewed: false
     source_url: https://clickhouse.com/docs/reference/system-tables/storage_policies
     prompt: >-
-      The customer added a TTL rule moving data older than a year to cold storage, but newly inserted historical
-      data seems to land directly on the cold volume. Is that a bug?
+      A backfill consists entirely of rows older than the move TTL. New parts appear directly on
+      the cold volume. What would you check before treating this as a fault?
     key_points:
-      - By default, if the TTL move rule is already in the past for the inserted rows, the part is placed directly on the destination volume
-      - This is controlled by perform_ttl_move_on_insert on the TTL destination volume
-      - Setting it to 0 makes inserts follow volume priority first and moves them later in the background, visible in system.moves
-      - So it is expected behaviour rather than a bug, and the customer can choose
+      - Confirm the entire part qualifies for the move rule and the cold destination is eligible.
+      - >-
+        Inspect perform_ttl_move_on_insert on the destination volume. When enabled, eligible parts
+        can be written there immediately.
+      - >-
+        With it disabled, ordinary placement rules apply first. Capacity and other constraints can
+        still affect the chosen disk.
+      - >-
+        Compare active disk_name values for recent and historical test data. A direct placement
+        need not appear as a running move in system.moves.

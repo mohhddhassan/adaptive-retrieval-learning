@@ -5,38 +5,58 @@ questions:
     type: mcq
     difficulty: 3
     reviewed: false
-    source_url: https://clickhouse.com/docs/engines/table-engines/mergetree-family/replication
-    prompt: Inserts to a replicated table fail because the table is read-only. Which is the most likely root cause to check first?
+    source_url: https://clickhouse.com/docs/reference/system-tables/replicas
+    prompt: >-
+      After Keeper maintenance, writes to a replicated table fail as read-only. Which fields best
+      distinguish an expired session from ordinary replication lag?
     options:
-      - The server's connection to Keeper
-      - The table's ORDER BY clause
-      - The number of columns
-      - The query_log retention
-    answer: 0
-    explanation: Replicated tables go read-only when the server cannot reach Keeper.
+      - active and modification_time on parts in system.parts
+      - elapsed and progress for running tasks in system.merges
+      - queue_size and inserts_in_queue in system.replicas
+      - is_readonly and is_session_expired in system.replicas
+    answer: 3
+    explanation: >-
+      An expired session supports a coordination problem. A read-only flag alone does not identify
+      the cause.
   - id: q2
     type: application
     difficulty: 4
     reviewed: false
     source_url: https://clickhouse.com/docs/reference/system-tables/replicas
     prompt: >-
-      Two of three replicas of a shard show read-only tables right after a Keeper maintenance window.
-      Describe your investigation and what you tell the customer about data safety.
+      Two of three replicas are read-only after Keeper maintenance. What would you check before
+      routing writes to the remaining replica or making claims about data safety?
     key_points:
-      - Check system.replicas for is_readonly, is_session_expired and the Keeper exception message
-      - Check Keeper health and connectivity, including whether the quorum is intact
-      - Replicas keep trying to reconnect, and once Keeper is reachable they can resume
-      - Data already written is on the replicas; only data written to a single lost replica without quorum is at risk
+      - >-
+        Compare is_readonly, is_session_expired, zookeeper_exception and queue state in
+        system.replicas across hosts.
+      - >-
+        Check connectivity, Keeper quorum and logs. One responsive process cannot establish a
+        working majority.
+      - >-
+        Check remaining capacity, write quorum and acknowledged inserts. Read-only status alone
+        proves neither loss nor complete replication.
+      - >-
+        Restore coordination and monitor reconnection and queue errors. Reconcile known writes and
+        verify fresh reads before normal routing resumes.
   - id: q3
     type: application
     difficulty: 5
     reviewed: false
     source_url: https://clickhouse.com/docs/engines/table-engines/mergetree-family/replication
     prompt: >-
-      The customer renamed a replicated table that was created with macros in the Keeper path, and it went
-      read-only. Explain what happened and the correct approach.
+      A table used {table} in its Keeper path. After a rename, the expanded path differs from the
+      original. Why might writes stop, and how would you proceed?
     key_points:
-      - The Keeper path cannot be changed after creation
-      - With macros in the path, a rename makes the path expand to a different, non-existent location
-      - The table then refers to a path that does not exist in Keeper and goes read-only
-      - Plan table names and paths up front, and treat renames of replicated tables with care
+      - >-
+        Renaming the SQL table can change the expansion of {table} without moving the original
+        Keeper metadata.
+      - >-
+        Compare the definition, expanded path and replica names with healthy peers. A stable path
+        without name substitutions behaves differently.
+      - >-
+        Pause affected writes and preserve data. Test restoring the original mapping or a
+        controlled migration without deleting coordination metadata.
+      - >-
+        Verify the intended replica group, queue convergence and data before resuming. Use stable
+        identifiers for future paths.

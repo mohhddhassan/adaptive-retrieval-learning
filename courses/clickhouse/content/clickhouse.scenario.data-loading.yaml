@@ -5,38 +5,56 @@ questions:
     type: mcq
     difficulty: 3
     reviewed: false
-    source_url: https://clickhouse.com/docs/getting-started/quick-start/oss
-    prompt: A customer has Parquet files in S3 and wants to explore them before committing to a schema. What is the lowest-effort start?
+    source_url: https://clickhouse.com/docs/reference/functions/table-functions/s3
+    prompt: >-
+      Before creating a table, you need to preview ten rows from one Parquet object in S3. Which
+      approach avoids a persistent import?
     options:
-      - Query the files directly with the s3 table function
-      - Create a Distributed table over the bucket
-      - Back up the bucket with BACKUP ALL
-      - Install a second Keeper
-    answer: 0
-    explanation: The s3 table function can be the source of a SELECT, leaving the data in S3 until you decide to load it.
+      - Attach an S3Queue table and start a consumer
+      - Read the object with s3() and LIMIT 10
+      - Load a local MergeTree table first
+      - Create a recurring job to copy the prefix
+    answer: 1
+    explanation: >-
+      With suitable read access, the s3 table function can query Parquet directly. LIMIT restricts
+      the returned rows, without promising a particular number of bytes read.
   - id: q2
     type: application
     difficulty: 4
     reviewed: false
-    source_url: https://clickhouse.com/docs/reference/engines/table-engines/integrations
+    source_url: https://clickhouse.com/docs/reference/engines/table-engines/integrations/s3queue
     prompt: >-
-      A customer wants new files landing continuously in S3 to be ingested automatically, and also asks about
-      their Kafka topics. What do you suggest?
+      Hourly Parquet files arrive in S3 while a Kafka topic carries live events. How would you
+      feed both into durable analytics tables and detect replay problems?
     key_points:
-      - The S3Queue engine provides streaming imports from S3, like Kafka and RabbitMQ engines do for their systems
-      - The Kafka table engine lets ClickHouse subscribe to or publish data streams
-      - The data should end up in MergeTree tables for fast analytics rather than staying in the integration table
-      - Insert in large batches, because each insert into MergeTree creates a part
+      - >-
+        Use S3Queue or a tracked loader for new files. Choose object tracking that handles the
+        actual arrival order.
+      - Use a Kafka consumer group through the Kafka engine or a connector. Monitor offsets and lag.
+      - >-
+        Transform into MergeTree targets through materialized views or an equivalent loader. Align
+        schemas and batch writes.
+      - >-
+        Track source identities and event IDs. Test retries, duplicates, gaps and malformed events
+        before relying on totals.
   - id: q3
     type: application
     difficulty: 4
     reviewed: false
-    source_url: https://clickhouse.com/docs/reference/engines/table-engines/integrations
+    source_url: https://clickhouse.com/docs/reference/engines/table-engines/integrations/postgresql
     prompt: >-
-      The customer's source of truth is PostgreSQL and they want ClickHouse to follow it for analytics. Describe
-      the options and trade-offs you would raise.
+      A PostgreSQL report is run once a week. A new dashboard needs frequent reads and updates
+      within minutes. How would you choose between remote access and a local analytical copy?
     key_points:
-      - The PostgreSQL table engine proxies queries to the remote server, so each query is served by PostgreSQL
-      - MaterializedPostgreSQL creates a ClickHouse table from an initial dump and starts replication
-      - Loading into MergeTree gives analytical speed on ClickHouse's own storage
-      - Decide based on freshness needs and the load the customer is willing to put on PostgreSQL
+      - >-
+        Consider the PostgreSQL engine or table function for occasional remote reads. Account for
+        source load and network availability.
+      - >-
+        Use a local MergeTree copy for frequent reads if the freshness and operational trade-offs
+        justify it.
+      - >-
+        Compare scheduled extracts with a supported change data capture pipeline. Plan an initial
+        snapshot and handling of updates, deletes and retries.
+      - >-
+        Measure lag, reconcile source and destination totals at a common checkpoint and test
+        recovery after interruption.
