@@ -67,6 +67,12 @@ ORDER BY partition, name""")
 WHERE database = currentDatabase() AND table = '{table}' AND active"""))
 
 
+def mapping(rows, name):
+    """Bind a result to the audited course items before the experiment runs."""
+    hashes = {r["id"]: r["sha256"] for r in rows if name in r["experiments"]}
+    return dict(items=list(hashes), item_sha256=hashes)
+
+
 def write(report, target=None):
     if target is None:
         target = ROOT / "reports"
@@ -108,7 +114,7 @@ def suite(tests, rows, keep):
             name = test.__name__
             lab.events = []
             row = dict(id=name, status="error", events=lab.events,
-                       items=[r["id"] for r in rows if name in r["experiments"]])
+                       **mapping(rows, name))
             report["results"].append(row)
             start = time.monotonic()
             try:

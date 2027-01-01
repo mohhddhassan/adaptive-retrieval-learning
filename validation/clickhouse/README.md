@@ -7,9 +7,47 @@ python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python -m unittest -v
 .venv/bin/python validate.py
+.venv/bin/python evidence.py --check-plan
 ```
 
 The offline audit checks curriculum IDs, lesson and question coverage, experiment references and content fingerprints. Read reports/coverage.md or reports/coverage.json. These local outputs are ignored by Git. A missing mapping, invalid reference or changed fingerprint fails the command. A successful audit leaves the actual content checks pending.
+
+## Consolidate evidence offline
+
+The current plan links 132 questions and 21 lessons to 52 experiments. Three questions require documentation alone. There are 198 links because 25 items depend on more than one experiment. All 156 items require human review. CI runs the Python tests, coverage audit and `evidence.py --check-plan` after installing dependencies. These checks read the local inventory without Docker, private reports or external documentation requests.
+
+Pass the exact JSON files you intend to review. One successful run is enough to start a partial matrix. The example below uses the most recent single-node file. Save a copy before repeating a single-node experiment, which replaces that file.
+
+```sh
+.venv/bin/python evidence.py reports/results.json
+```
+
+For a complete review, copy selected results from both machines under the ignored `reports/selected/` directory with distinct names. Preserve their contents. Substitute your filenames in this example.
+
+```sh
+.venv/bin/python evidence.py --require-complete \
+  reports/selected/single.json reports/selected/distributed.json \
+  reports/selected/performance.json reports/selected/operations.json \
+  reports/selected/rolling-standard.json reports/selected/mismatch-standard.json
+```
+
+Each invocation builds a new matrix using only the named files. Read `reports/verification.md` for the review table and `reports/verification.json` for input digests, runs, profiles, case counters and item hashes. Keep raw reports locally for the actual SQL, settings and observed values. No raw commands or server outputs are copied into the matrix. Do not commit reports.
+
+| Evidence | Meaning |
+| --- | --- |
+| collected | All required lab records for this item are present. Check their scope and the linked sources. |
+| partial | A linked experiment or a required profile is outstanding. |
+| missing | No linked pass was supplied. |
+| blocked | A selected case failed, was inconclusive or conflicts with a pass. Inspect the attempts. |
+| reference | Review the sources directly. There is no runtime case. |
+
+The tool checks run identity, suite membership, pinned version and image records, available recovery and cleanup results, SQL observations, case-specific assertions and matching item IDs. New runs include item fingerprints. Older runs carry a warning because their course revision needs manual confirmation. The old single-node ports case can contain three retired networking links. Only the current mapping counts.
+
+The two upgrade cases `rolling` and `mismatch` need lightweight and standard evidence. Each experiment counts once. The controlled transfer fault does not establish a checksum mismatch. Use the recorded object-store provider when interpreting S3 results.
+
+Identical files count once. The tool rejects inconsistent copies of a project, invalid evidence or incomplete teardown before replacing the outputs. A failed, errored or inconclusive case in a completed run produces a nonzero exit and a diagnostic matrix. Conflicting attempts remain visible regardless of file order. After investigating, rerun with the exact files selected for review. Missing cases are allowed in a partial matrix. `--require-complete` also fails for any outstanding experiments or profiles.
+
+A passing record is evidence for review. The importer does not rerun SQL, authenticate the origin of a file, verify factual claims or change course approval. Review the original statements, conditions, exceptions and source text before approval.
 
 ## Disposable single node
 
@@ -25,7 +63,7 @@ If interrupted, inspect docker compose ls -a and confirm the exact arl-lab- proj
 
 ## Review workflow
 
-Each coverage.yaml item uses its permanent question ID or a concept ID with the suffix .lesson. All require a source check and human review. The method describes future work. Reference items have no runtime check. Automated checks will assert repeatable outcomes. Experimental checks will collect observations under recorded conditions. The single profile supports smoke and experiment runs. The distributed suite runs on a separate cluster. Performance cases use a separate single server with bounded test disks. Operations runs the access, integration, recovery and upgrade cases sequentially.
+Each coverage.yaml item uses its permanent question ID or a concept ID with the suffix .lesson. All require a source check and human review. Reference items have no runtime check. Automated checks assert repeatable outcomes. Experimental checks collect observations under recorded conditions. The single profile supports smoke and experiment runs. The distributed suite runs on a separate cluster. Performance cases use a separate single server with bounded test disks. Operations runs the access, integration, recovery and upgrade cases sequentially.
 
 For changed items, inspect the content and experiment links, invalidate previous evidence and update only the affected sha256 values using validate.inventory(validate.COURSE) from Python. Hashes cover the parsed item, including answer material and review flags. Never mark a concept reviewed from a coverage result. Run the audit again and review the diff.
 

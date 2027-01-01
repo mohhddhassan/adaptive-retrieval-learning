@@ -8,7 +8,7 @@ import subprocess
 import time
 import uuid
 
-from runner import Inconclusive, Lab, ROOT, write
+from runner import Inconclusive, Lab, ROOT, mapping, write
 from topology import KEEPERS, SERVERS, VERSION, render
 
 
@@ -207,7 +207,7 @@ def run_case(lab, name, test, rows):
     database = "lab_" + name.replace("-", "_")
     lab.events = []
     row = dict(id=name, status="error", events=lab.events,
-               items=[r["id"] for r in rows if name in r["experiments"]])
+               **mapping(rows, name))
     start = time.monotonic()
     try:
         lab.db = "default"

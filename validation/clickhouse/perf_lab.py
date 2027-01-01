@@ -13,7 +13,7 @@ from xml.etree import ElementTree as ET
 import yaml
 
 from cluster import CommandError, checked, invoke, poll
-from runner import Inconclusive, Lab, ROOT, write
+from runner import Inconclusive, Lab, ROOT, mapping, write
 from topology import IMAGE, VERSION
 
 MIB = 1 << 20
@@ -238,7 +238,7 @@ def save(report, target):
 def run_case(lab, name, test, rows):
     lab.events = []
     row = dict(id=name, events=lab.events, status="error", recovery="pending",
-               items=[r["id"] for r in rows if name in r["experiments"]])
+               **mapping(rows, name))
     start = time.monotonic()
     try:
         lab.db = "default"

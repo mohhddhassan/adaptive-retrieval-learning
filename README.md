@@ -78,7 +78,7 @@ Run `bun run dev:server` and `bun run dev:web` in separate terminals, then open 
 | `bun run typecheck` | Check both TypeScript projects |
 | `bun run review` | List course material awaiting review |
 
-On pushes and pull requests to `main`, [GitHub Actions](.github/workflows/ci.yml) checks types, runs both test suites, builds the web app and verifies the API and home page.
+On pushes and pull requests to `main`, [GitHub Actions](.github/workflows/ci.yml) checks types, runs both test suites, builds the web app and verifies the API and home page. It also checks the [curriculum validation plan](validation/clickhouse/README.md) and evidence tools offline. Live database experiments are optional.
 
 See [Architecture](ARCHITECTURE.md) for the scheduler, data model and content review process.
 

@@ -42,7 +42,7 @@ def fingerprint(data):
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
-def inventory(course):
+def course_entries(course):
     curriculum = yaml.safe_load((course / "curriculum.yaml").read_text())
     leaves = [leaf["id"] for s in curriculum["sessions"] for t in s["topics"]
               for leaf in t.get("subtopics", [t])]
@@ -62,8 +62,12 @@ def inventory(course):
             key = path.stem + "." + suffix
             if key in items:
                 raise ValueError(f"Duplicate course item {key}")
-            items[key] = fingerprint(value)
+            items[key] = value
     return items
+
+
+def inventory(course):
+    return {key: fingerprint(value) for key, value in course_entries(course).items()}
 
 
 def audit(items, plan):
@@ -82,8 +86,8 @@ def audit(items, plan):
             raise ValueError(f"Duplicate or unknown mapping {key}")
         seen.add(key)
         ids = item["experiments"]
-        if not isinstance(ids, list) or set(ids) - experiments.keys():
-            raise ValueError(f"Unknown experiment for {key}")
+        if not isinstance(ids, list) or len(set(ids)) != len(ids) or set(ids) - experiments.keys():
+            raise ValueError(f"Duplicate or unknown experiment for {key}")
         used.update(ids)
         if item["method"] not in ("reference", "automated", "experimental") or (
                 bool(ids) != (item["method"] != "reference")):

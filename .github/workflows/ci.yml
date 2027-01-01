@@ -81,3 +81,17 @@ jobs:
 
       - name: Report course review progress
         run: bun run review | tail -n 2 | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Install validation dependencies
+        working-directory: validation/clickhouse
+        run: |
+          python3 -m venv "$RUNNER_TEMP/arl-validation"
+          "$RUNNER_TEMP/arl-validation/bin/python" -m pip install --only-binary=:all: -r requirements.txt
+
+      - name: Check curriculum and evidence tooling offline
+        working-directory: validation/clickhouse
+        run: |
+          python_bin="$RUNNER_TEMP/arl-validation/bin/python"
+          "$python_bin" -m unittest -v
+          "$python_bin" validate.py | tee -a "$GITHUB_STEP_SUMMARY"
+          "$python_bin" evidence.py --check-plan | tee -a "$GITHUB_STEP_SUMMARY"

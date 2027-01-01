@@ -10,7 +10,7 @@ import ops_recovery as recovery
 import ops_upgrades as upgrades
 from ops_environment import UPGRADES, budget
 from ops_lab import OpsLab, preflight
-from runner import Inconclusive, ROOT, write
+from runner import Inconclusive, ROOT, mapping, write
 from topology import IMAGE
 
 GROUPS = {
@@ -132,7 +132,7 @@ def operations_suite(cases, rows, profile, root=ROOT):
                 print("Running", group, name, flush=True)
                 row = dict(id=name, group=group, project=lab.project, status="error",
                            recovery="not started", cleanup="not started", events=lab.events,
-                           items=[r["id"] for r in rows if name in r["experiments"]])
+                           **mapping(rows, name))
                 report["results"].append(row)
                 report["cleanup"] = "pending"
                 try:
