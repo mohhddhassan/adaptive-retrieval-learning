@@ -33,28 +33,28 @@ experiments:
   lab: single
   check: Check masked rows before physical cleanup
 - id: metrics
-  lab: single
+  lab: performance
   check: Compare concurrent queries, event deltas and periodic samples
 - id: dashboard
-  lab: single
+  lab: performance
   check: Verify dashboard handler and chart definitions
 - id: history
-  lab: single
+  lab: performance
   check: Check retained metric samples across restart and counter reset
 - id: threads
-  lab: single
-  check: Compare LIMIT and full scans under two thread caps
+  lab: performance
+  check: Compare LIMIT and full scans under two thread caps and check normalized hashes
 - id: cpu
-  lab: single
+  lab: performance
   check: Compare CPU counters and throughput under competing queries
 - id: limits
-  lab: single
+  lab: performance
   check: Check effective query, user and server memory budgets
 - id: processes
-  lab: single
+  lab: performance
   check: Compare current and peak memory while a query runs
 - id: spill
-  lab: single
+  lab: performance
   check: Compare failed aggregation with bounded spill and equal results
 - id: roles
   lab: single
@@ -85,7 +85,7 @@ experiments:
   check: Reconcile offsets and event IDs across a replay
 - id: quorum
   lab: distributed
-  check: Compare Keeper liveness and majority after voter loss
+  check: Check client port 9181 and Raft port 9234, then compare liveness with quorum
 - id: replicas
   lab: distributed
   check: Verify shard paths, replica identity and convergence
@@ -97,7 +97,7 @@ experiments:
   check: Compare acknowledgement with and without insert quorum
 - id: transfer
   lab: distributed
-  check: Interrupt part fetches and inspect queue errors
+  check: Interrupt part fetches on 9009, check native access on 9000 and inspect queue errors
 - id: ddl
   lab: distributed
   check: Compare local and cluster DDL with preexisting data
@@ -129,13 +129,13 @@ experiments:
   lab: distributed
   check: Compare stable and name-derived Keeper paths after rename
 - id: policy
-  lab: recovery
-  check: Check configured volumes against active disk placement
+  lab: performance
+  check: Verify placement, manual moves and reader references to inactive parts
 - id: space
-  lab: recovery
+  lab: performance
   check: Compare reservations and pressure thresholds on bounded disks
 - id: tiering
-  lab: recovery
+  lab: performance
   check: Observe mixed-age move TTLs and insert-time placement
 - id: backup
   lab: recovery
@@ -438,12 +438,12 @@ items:
 - id: clickhouse.networking.q1
   method: automated
   experiments:
-  - ports
+  - transfer
   sha256: 3bcbe00ea8a8ee44113bc64cba5c7097bea14eefd97594df70ac0013b51c0506
 - id: clickhouse.networking.q2
   method: automated
   experiments:
-  - ports
+  - quorum
   sha256: 536733ecec5786544afc711539571bed6805fa695f3f83fc6e2b54c080e55482
 - id: clickhouse.networking.q3
   method: automated
@@ -453,7 +453,8 @@ items:
 - id: clickhouse.networking.q4
   method: automated
   experiments:
-  - ports
+  - quorum
+  - transfer
   sha256: 3683c004f56fae0e56eb184d760972ddadf35934293f9a31be2bd1c57856cbd0
 - id: clickhouse.networking.q5
   method: automated
@@ -465,6 +466,7 @@ items:
   experiments:
   - ports
   - config
+  - quorum
   - transfer
   sha256: 9b727963aee6e1f375a2de9c75dad86f7ce821c0585e08e807fcea3bc4049425
 - id: clickhouse.distributed-ddl.q1
@@ -604,6 +606,7 @@ items:
   method: automated
   experiments:
   - logs
+  - threads
   sha256: 7a7ab9d756f3d20a3592130d3b0ea910d7925f64cda22d4e1cb01ebfb1d6dbb9
 - id: clickhouse.query-diagnostics.q3
   method: automated
@@ -626,6 +629,7 @@ items:
   - logs
   - pruning
   - latency
+  - threads
   sha256: d300dc12178c1b60da831e9ea37b427501921710854afeeb552b5c704aa6544c
 - id: clickhouse.query-parallelism.q1
   method: experimental
@@ -705,6 +709,7 @@ items:
   method: experimental
   experiments:
   - merges
+  - policy
   sha256: 9b1f645ac63b45ba053c428cc10fe3fee88a8dfb03955601a1b55dd90290fc3d
 - id: clickhouse.disk-usage.q4
   method: automated

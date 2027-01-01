@@ -8,6 +8,30 @@ import subprocess
 import uuid
 
 import yaml
+import fundamentals
+import storage
+from runner import suite
+from distributed import EXPERIMENTS
+from cluster import distributed_suite
+from topology import PROFILES
+from perf_lab import BUDGETS, performance_suite
+import operations
+import workload
+import perf_storage
+
+PERFORMANCE = {fn.__name__: fn for fn in (
+    workload.metrics, workload.dashboard, workload.history, workload.threads,
+    workload.cpu, workload.limits, workload.processes, workload.spill,
+    perf_storage.policy, perf_storage.space, perf_storage.tiering)}
+
+
+GROUPS = {
+    "fundamentals": [fundamentals.columns, fundamentals.queries, fundamentals.ports],
+    "storage": [storage.parts, storage.ordering, storage.pruning, storage.batching,
+                storage.merges, storage.replacement, storage.update, storage.delete],
+}
+TESTS = {test.__name__: test for group in GROUPS.values() for test in group}
+
 
 ROOT = Path(__file__).resolve().parent
 COURSE = ROOT.parents[1] / "courses/clickhouse"
@@ -47,7 +71,7 @@ def audit(items, plan):
     for exp in plan["experiments"]:
         name = exp["id"]
         if name in experiments or not exp["check"].strip() or exp["lab"] not in (
-                "single", "distributed", "integration", "recovery"):
+                "single", "distributed", "integration", "recovery", "performance"):
             raise ValueError(f"Invalid experiment {name}")
         experiments[name] = exp
     seen, used = set(), set()
@@ -99,12 +123,33 @@ def smoke(run=subprocess.check_output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--smoke", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--smoke", action="store_true")
+    suites = ["all", *GROUPS, "distributed", "performance", "operations", *operations.GROUPS]
+    mode.add_argument("--run", nargs="?", const="all", choices=suites,
+                      help="Default and all run the original single-node suite. Select other labs explicitly.")
+    mode.add_argument("--experiment", choices=sorted({**TESTS, **EXPERIMENTS, **PERFORMANCE, **operations.CASES}))
+    parser.add_argument("--profile", choices=sorted(set(PROFILES) & set(BUDGETS)),
+                        help="Distributed, performance or operations limits (default lightweight)")
+    parser.add_argument("--keep", action="store_true")
     args = parser.parse_args()
+    distributed = args.run == "distributed" or args.experiment in EXPERIMENTS
+    performance = args.run == "performance" or args.experiment in PERFORMANCE
+    ops = (args.run == "operations" or args.run in operations.GROUPS
+           or args.experiment in operations.CASES)
+    if ops and args.keep:
+        parser.error("Operations requires teardown between cases. Omit --keep.")
+    if args.profile and not (distributed or performance or ops):
+        parser.error("--profile requires a distributed, performance or operations run or experiment")
+    if args.keep and not (args.run or args.experiment):
+        parser.error("--keep requires --run or --experiment")
     target = ROOT / "reports"
     target.mkdir(exist_ok=True)
     for ext in ("json", "md"):
         (target / ("coverage." + ext)).unlink(missing_ok=True)
+    if (args.run or args.experiment) and not (distributed or performance or ops):
+        for ext in ("json", "md"):
+            (target / ("results." + ext)).unlink(missing_ok=True)
     plan = yaml.safe_load((ROOT / "coverage.yaml").read_text())
     rows = audit(inventory(COURSE), plan)
     stale = sum(r["status"] == "stale" for r in rows)
@@ -130,6 +175,27 @@ def main():
         (target / "coverage.md").write_text("\n".join(lines) + "\n")
     if stale:
         raise SystemExit("Changed content requires a new review. See reports/coverage.md.")
+
+    if ops:
+        expected = {t["id"] for t in plan["experiments"]} - (
+            TESTS.keys() | EXPERIMENTS.keys() | PERFORMANCE.keys())
+        if expected != operations.CASES.keys():
+            raise ValueError("Operations experiments and coverage plan disagree")
+        selected = ({args.experiment: operations.CASES[args.experiment]} if args.experiment
+                    else operations.GROUPS.get(args.run, operations.CASES))
+        operations.operations_suite(selected, rows, args.profile or "lightweight")
+    elif distributed or performance:
+        group, registry, run = (("performance", PERFORMANCE, performance_suite) if performance
+                                else ("distributed", EXPERIMENTS, distributed_suite))
+        expected = {t["id"] for t in plan["experiments"] if t["lab"] == group}
+        if set(registry) != expected:
+            raise ValueError(f"{group} experiments and coverage plan disagree")
+        cases = {args.experiment: registry[args.experiment]} if args.experiment else registry
+        run(cases, rows, args.profile or "lightweight", args.keep)
+    elif args.run or args.experiment:
+        selected = ([TESTS[args.experiment]] if args.experiment
+                    else GROUPS.get(args.run, list(TESTS.values())))
+        suite(selected, rows, args.keep)
 
 
 if __name__ == "__main__":
