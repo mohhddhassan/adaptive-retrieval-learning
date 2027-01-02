@@ -1,3 +1,4 @@
+import { localOrigin } from '../../shared/host';
 import { createApp } from './app';
 import { config } from './config';
 import { loadCourses, syncContent } from './content';
@@ -22,12 +23,16 @@ if (config.allowUnreviewed) console.warn('[arl] ALLOW_UNREVIEWED is on: draft co
 else console.log('[arl] Only reviewed questions are served. Set "reviewed: true" in the content files after you check them.');
 console.log(`[arl] grader: ${llm ? llm.name : 'none (free-text answers are self-graded)'}`);
 
-const server = app.listen(config.port, () => {
+const server = app.listen(config.port, config.host, () => {
   const address = server.address();
   if (!address || typeof address === 'string') return;
-  console.log(`[arl] listening on http://localhost:${address.port}`);
-  // The UI test runner asks the OS for a free port and needs the actual bound address.
-  if (config.port === 0) process.send?.(address.port);
+  const { address: host, port } = address;
+  console.log(`[arl] listening on ${host} at port ${port}. Open ${localOrigin(host, port)}`);
+  if (!host.startsWith('127.') && host !== '::1') {
+    console.warn('[arl] Network access enabled. ARL has no authentication. Use a trusted network only.');
+  }
+  // The UI test runner verifies the actual interface and OS-assigned port.
+  if (config.port === 0) process.send?.({ host, port });
 });
 server.on('error', (err: NodeJS.ErrnoException) => {
   if (err.code === 'EADDRINUSE') {

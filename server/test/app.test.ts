@@ -20,8 +20,8 @@ beforeAll(async () => {
   syncContent(db, loadCourses(coursesDir));
   const engine = new Engine(db, { allowUnreviewed: true, dailyNewCap: 3, llm: fakeLlm });
   const app = createApp(engine);
-  await new Promise<void>((resolve) => { server = app.listen(0, () => resolve()); });
-  origin = `http://localhost:${(server.address() as any).port}`;
+  await new Promise<void>((resolve) => { server = app.listen(0, '127.0.0.1', () => resolve()); });
+  origin = `http://127.0.0.1:${(server.address() as any).port}`;
 });
 afterAll(() => server.close());
 beforeEach(() => { db.exec('DELETE FROM user_preferences; DELETE FROM attempts; DELETE FROM concept_state; DELETE FROM placement_runs;'); llmReply = '{"covered":[1,2],"feedback":"ok"}'; });
