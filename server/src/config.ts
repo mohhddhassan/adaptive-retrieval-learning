@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { readHost } from '../../shared/host';
 import { readPort } from '../../shared/ports';
 
 const root = path.resolve(import.meta.dir, '..', '..');
@@ -12,6 +13,7 @@ if (!Number.isSafeInteger(dailyNewCap) || dailyNewCap < 0 || process.env.DAILY_N
 
 export const config = {
   root,
+  host: readHost(process.env.HOST),
   port: process.env.NODE_ENV === 'test' && process.env.PORT === '0' ? 0 : readPort('PORT', process.env.PORT),
   dbPath: path.resolve(root, process.env.DB_PATH ?? 'data/learning.db'),
   coursesDir: path.resolve(root, process.env.COURSES_DIR ?? 'courses'),

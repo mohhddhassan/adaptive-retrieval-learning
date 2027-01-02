@@ -9,7 +9,7 @@ export async function setup() {
   const server = spawn('bun', ['src/index.ts'], {
     cwd: path.resolve(__dirname, '../../server'),
     env: {
-      ...process.env, NODE_ENV: 'test', PORT: '0', DB_PATH: path.join(dir, 'ui.db'),
+      ...process.env, NODE_ENV: 'test', HOST: '', PORT: '0', DB_PATH: path.join(dir, 'ui.db'),
       ALLOW_UNREVIEWED: 'false', LLM_PROVIDER: 'none', DAILY_NEW_CAP: '3',
     },
     stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
@@ -27,10 +27,11 @@ export async function setup() {
   try {
     const port = await new Promise<number>((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('Timed out starting the UI test server')), 15000);
-      server.once('message', (port) => {
+      server.once('message', (address: { host: string; port: number }) => {
         clearTimeout(timer);
-        if (typeof port === 'number') resolve(port);
-        else reject(new Error('Invalid UI test server port'));
+        if (address.host !== '127.0.0.1') reject(new Error('Expected the UI test server on IPv4 loopback'));
+        else if (typeof address.port !== 'number') reject(new Error('Invalid UI test server port'));
+        else resolve(address.port);
       });
       server.once('error', (err) => { clearTimeout(timer); reject(err); });
       server.once('exit', (code) => { clearTimeout(timer); reject(new Error(`UI test server exited (${code})`)); });

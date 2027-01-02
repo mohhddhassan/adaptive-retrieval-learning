@@ -9,7 +9,9 @@ ARL separates course material from the code that selects questions, grades answe
 3. [The Express routes](server/src/app.ts) forward requests to [the learning engine](server/src/engine.ts). The engine selects a lesson or review and sends the question without its answer key.
 4. [The grader](server/src/grader.ts) scores the response. [The scheduler](server/src/scheduler.ts) calculates the next interval. The engine stores the attempt and updated progress, then returns feedback.
 
-Bun runs the API and serves the built React app from `web/dist` on one port (`PORT`, default `39781`). During development Vite listens on `DEV_WEB_PORT` (default `39780`) and proxies `/api` to `PORT`. Both read the root `.env`. UI tests use a temporary database and an OS-assigned API port.
+Bun serves the API and the built React app from `web/dist` at `HOST` and `PORT` (default `127.0.0.1:39781`). Both Bun and Vite read the root `.env`. The [host parser](shared/host.ts) accepts a plain IPv4 or IPv6 address. Missing, blank and `localhost` values select `127.0.0.1`. Set the port separately.
+
+Vite listens on `127.0.0.1` and `DEV_WEB_PORT` (default `39780`). Its `/api` proxy uses the API address, substituting the matching loopback address for wildcard listeners. UI tests verify the loopback binding and use a temporary database and an OS-assigned API port.
 
 ## Placement and review
 

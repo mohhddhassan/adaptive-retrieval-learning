@@ -31,7 +31,7 @@ bun run build
 bun run start
 ```
 
-Open [localhost:39781](http://localhost:39781) and select **Start today's session**, or take the optional entrance test to find a starting point. The default setup needs no API key or separate database server.
+Open [127.0.0.1:39781](http://127.0.0.1:39781) and select **Start today's session**, or take the optional entrance test to find a starting point. The default setup needs no API key or separate database server.
 
 ## How a session works
 
@@ -53,10 +53,11 @@ Courses are defined in YAML, separate from the scheduling and grading code. To a
 
 ## Configuration
 
-ARL is designed for one local learner and has no sign-in. Keep it on a trusted network. Edit `.env` and restart the server to apply changes. See [the example configuration](.env.example) for all settings.
+ARL is designed for one local learner and has no sign-in. By default only this computer can connect. Edit the root `.env` and restart the server to apply changes. See [the example configuration](.env.example) for all settings.
 
 | Setting | Example default | Purpose |
 | --- | --- | --- |
+| `HOST` | `127.0.0.1` | Address for the built app and API, including the development API |
 | `PORT` | `39781` | Built web app and API, also the API during development |
 | `DEV_WEB_PORT` | `39780` | Vite development server only |
 | `DAILY_NEW_CAP` | `3` | Default daily limit until you save a preference |
@@ -64,7 +65,7 @@ ARL is designed for one local learner and has no sign-in. Keep it on a trusted n
 | `LLM_PROVIDER` | `none` | Self-grade or choose `openai`, `gemini` or `ollama` |
 | `DB_PATH` | `data/learning.db` | SQLite database location |
 
-An existing `PORT` in your local `.env` still takes precedence over the default. Change it to `39781` to use the address above.
+Leave `HOST` unset or blank for local use. To share on a trusted network, set it to a local interface IP or use `0.0.0.0` for all IPv4 interfaces. Open the built app using the computer's LAN address and `PORT`. Anyone who can connect can change your progress and use the configured grader.
 
 Upgrading from the original course? ARL starts fresh in `data/learning.db` and leaves `data/arl.db` untouched. Update `DB_PATH` in your local `.env` to match. If you used a custom path, choose a new file.
 
@@ -72,7 +73,7 @@ If you enable an AI grader, it receives the question, grading criteria and your 
 
 ## Development
 
-Run `bun run dev:server` and `bun run dev:web` in separate terminals, then open [localhost:39780](http://localhost:39780). Vite forwards `/api` to `PORT`. Use two different ports and restart both processes after editing `.env`. Tested with Bun 1.5 and Node.js 24.
+Run `bun run dev:server` and `bun run dev:web` in separate terminals, then open [127.0.0.1:39780](http://127.0.0.1:39780). Vite stays on loopback and forwards `/api` to the configured API. Use two different ports and restart both processes after editing `.env`. Tested with Bun 1.5 and Node.js 24.
 
 | Command | Purpose |
 | --- | --- |
