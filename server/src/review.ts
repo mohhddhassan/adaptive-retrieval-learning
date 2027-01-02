@@ -9,6 +9,7 @@ export interface ReviewRow {
   file: string;
   questions: number;
   unreviewedQuestions: number;
+  hasLesson: boolean;
   learnUnreviewed: boolean;
   mcqs: number;
   longestCorrect: number;
@@ -43,6 +44,7 @@ export function reviewStatus(coursesDir: string): ReviewRow[] {
     return {
       concept: doc.concept, file, questions: qs.length,
       unreviewedQuestions: qs.filter((q) => q.reviewed !== true).length,
+      hasLesson: !!doc.learn,
       learnUnreviewed: !!doc.learn && !doc.learn.reviewed,
       mcqs: qs.filter((q) => q.type === 'mcq').length,
       longestCorrect: qs.filter(longestCorrect).length,
@@ -85,7 +87,7 @@ export function formatConcept(file: string): string {
   const doc = readContent(file);
   const lines: string[] = [`Concept: ${doc.concept}`, ''];
   if (doc.learn) {
-    lines.push('LEARN STEP', ...doc.learn.sourceUrls.map((u) => `  source: ${u}`), '', doc.learn.summary.trim(), '');
+    lines.push(`LEARN STEP (${doc.learn.reviewed ? 'reviewed' : 'draft'})`, ...doc.learn.sourceUrls.map((u) => `  source: ${u}`), '', doc.learn.summary.trim(), '');
   }
   doc.questions.forEach((q, i) => {
     lines.push(`QUESTION ${i + 1} [${q.type}, difficulty ${q.difficulty}] ${q.reviewed ? '(reviewed)' : '(draft)'}`,

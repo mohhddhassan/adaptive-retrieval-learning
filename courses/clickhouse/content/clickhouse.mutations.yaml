@@ -1,4 +1,3 @@
-# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
 concept: clickhouse.mutations
 learn:
   source_urls:
@@ -8,7 +7,7 @@ learn:
     - https://clickhouse.com/docs/reference/statements/update
     - https://clickhouse.com/docs/reference/statements/delete
     - https://clickhouse.com/docs/reference/settings/session-settings/lightweight#lightweight_deletes_sync
-  reviewed: false
+  reviewed: true
   summary: |
     A depot reported the wrong city. ALTER TABLE scans UPDATE city = 'Madurai' WHERE depot = 7 can
     correct existing rows if city is an ordinary column. Columns used in the primary key, sorting
@@ -38,7 +37,7 @@ questions:
   - id: q1
     type: mcq
     difficulty: 1
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/statements/alter
     prompt: >-
       What does ClickHouse call the changes requested by ALTER TABLE ... UPDATE and ALTER TABLE
@@ -55,7 +54,7 @@ questions:
   - id: q2
     type: mcq
     difficulty: 2
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/statements/alter/update
     prompt: >-
       The columns are scan_time, parcel_id, city and depot. A MergeTree table uses PARTITION BY
@@ -73,7 +72,7 @@ questions:
   - id: q3
     type: mcq
     difficulty: 2
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/statements/delete
     prompt: >-
       After a lightweight DELETE FROM has applied its deletion mask, what does a new ordinary
@@ -90,7 +89,7 @@ questions:
   - id: q4
     type: free_text
     difficulty: 3
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/statements/alter
     prompt: >-
       An app runs ALTER TABLE ... UPDATE for every order status change. Why can that be costly?
@@ -107,7 +106,7 @@ questions:
   - id: q5
     type: application
     difficulty: 4
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/statements/delete
     prompt: >-
       Customer 42 has 0.1% of the rows in events, a non-replicated MergeTree table. Writes are

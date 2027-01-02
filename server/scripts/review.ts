@@ -13,10 +13,13 @@ try {
       console.log(`${flag} ${r.concept.padEnd(44)} questions ${done}/${r.questions}${r.learnUnreviewed ? '  learn step unreviewed' : ''}`);
     }
     const left = rows.reduce((n, r) => n + r.unreviewedQuestions, 0);
+    const total = rows.reduce((n, r) => n + r.questions, 0);
+    const lessons = rows.filter((r) => r.hasLesson).length;
+    const lessonsLeft = rows.filter((r) => r.learnUnreviewed).length;
     const mcqs = rows.reduce((n, r) => n + r.mcqs, 0);
     const longest = rows.reduce((n, r) => n + r.longestCorrect, 0);
     console.log(`\nReview note: the correct option is uniquely longest in ${longest} of ${mcqs} multiple-choice questions.`);
-    console.log(`${left} questions left to review across ${rows.filter((r) => r.unreviewedQuestions || r.learnUnreviewed).length} concepts.`);
+    console.log(`Reviewed ${total - left}/${total} questions and ${lessons - lessonsLeft}/${lessons} lessons across ${rows.length} concepts.`);
   } else if (cmd === 'show' && concept) {
     console.log(formatConcept(findFile(dir, concept)));
   } else if (cmd === 'mark' && concept) {

@@ -1,10 +1,9 @@
-# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
 concept: clickhouse.introduction
 learn:
   source_urls:
     - https://clickhouse.com/docs/get-started/about/intro
     - https://clickhouse.com/docs/get-started/migrate/postgres/overview
-  reviewed: false
+  reviewed: true
   summary: |
     At checkout, a shop records an order and updates stock. This is online transaction processing
     (OLTP). A row store such as PostgreSQL keeps the fields of each order together, which suits
@@ -23,7 +22,7 @@ questions:
   - id: q1
     type: mcq
     difficulty: 1
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/get-started/about/intro
     prompt: Which combination best describes ClickHouse's storage orientation and primary workload?
     options:
@@ -36,7 +35,7 @@ questions:
   - id: q2
     type: mcq
     difficulty: 2
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/get-started/about/intro
     prompt: >-
       An orders table contains 80 columns. A report needs only region, amount and status.
@@ -53,7 +52,7 @@ questions:
   - id: q3
     type: free_text
     difficulty: 2
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/get-started/about/intro
     prompt: >-
       How do row-oriented and column-oriented databases organise data? Explain why column-oriented
@@ -66,7 +65,7 @@ questions:
   - id: q4
     type: free_text
     difficulty: 3
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/get-started/about/intro
     prompt: >-
       What does OLAP stand for? Give an example of an analytical query on an orders table and
@@ -79,7 +78,7 @@ questions:
   - id: q5
     type: application
     difficulty: 4
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/get-started/migrate/postgres/overview
     prompt: >-
       An online store uses PostgreSQL to create orders, update payments and manage inventory.

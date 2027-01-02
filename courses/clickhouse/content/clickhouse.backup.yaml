@@ -1,11 +1,10 @@
-# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
 concept: clickhouse.backup
 learn:
   source_urls:
     - https://clickhouse.com/docs/concepts/features/backup-restore/local-disk
     - https://clickhouse.com/docs/concepts/features/backup-restore/s3-endpoint
     - https://clickhouse.com/docs/reference/system-tables/backups
-  reviewed: false
+  reviewed: true
   summary: |
     A replica can keep reads available after a host failure. It can also receive an accidental
     deletion. To recover the earlier state, keep independent backups and practise restoring
@@ -36,7 +35,7 @@ questions:
   - id: q1
     type: mcq
     difficulty: 1
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/concepts/features/backup-restore/local-disk
     prompt: >-
       Only weekly.zip exists on disk archive. Which setting makes a new backup incremental
@@ -53,7 +52,7 @@ questions:
   - id: q2
     type: mcq
     difficulty: 2
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/concepts/features/backup-restore/local-disk
     prompt: >-
       Tuesday's incremental backup references Sunday's full backup. Which restore request recovers
@@ -70,24 +69,26 @@ questions:
   - id: q3
     type: mcq
     difficulty: 2
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/concepts/features/backup-restore/local-disk
     prompt: >-
-      A writable disk named archive is rejected as an unapproved target for BACKUP ... TO
-      Disk(...). Which server configuration should you inspect?
+      The local disk archive is configured and listed in backups.allowed_disk. BACKUP reports a
+      filesystem permission error while creating the destination directory. What should you
+      check first?
     options:
-      - The server's listen_host entries
-      - The volume priority in the table policy
-      - The MergeTree storage policy name
-      - The backups.allowed_disk entries
+      - The SQL user's grants on the tables included in the backup
+      - The volume priority of archive in the table's storage policy
+      - The service account's read access to the source data files
+      - The service account's write access to the destination path
     answer: 3
     explanation: >-
-      A named Disk destination must be permitted in the backups configuration. A direct S3
-      endpoint uses a different destination form.
+      The backups.allowed_disk entry permits ClickHouse to use the disk for backups. The
+      ClickHouse service account also needs permission to traverse the path and create the
+      directory. Check ownership and filesystem permissions on the destination path.
   - id: q4
     type: free_text
     difficulty: 3
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/concepts/features/backup-restore/local-disk
     prompt: >-
       Sunday is a full backup. Monday and Tuesday each reference Sunday directly. Which files does
@@ -102,7 +103,7 @@ questions:
   - id: q5
     type: application
     difficulty: 4
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/concepts/features/backup-restore/local-disk
     prompt: >-
       Orders keep arriving during backup. How would you reduce storage cost and prove a restore

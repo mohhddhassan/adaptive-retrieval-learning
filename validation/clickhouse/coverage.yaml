@@ -33,28 +33,28 @@ experiments:
   lab: single
   check: Check masked rows before physical cleanup
 - id: metrics
-  lab: single
+  lab: performance
   check: Compare concurrent queries, event deltas and periodic samples
 - id: dashboard
-  lab: single
+  lab: performance
   check: Verify dashboard handler and chart definitions
 - id: history
-  lab: single
+  lab: performance
   check: Check retained metric samples across restart and counter reset
 - id: threads
-  lab: single
-  check: Compare LIMIT and full scans under two thread caps
+  lab: performance
+  check: Compare LIMIT and full scans under two thread caps and check normalized hashes
 - id: cpu
-  lab: single
+  lab: performance
   check: Compare CPU counters and throughput under competing queries
 - id: limits
-  lab: single
+  lab: performance
   check: Check effective query, user and server memory budgets
 - id: processes
-  lab: single
+  lab: performance
   check: Compare current and peak memory while a query runs
 - id: spill
-  lab: single
+  lab: performance
   check: Compare failed aggregation with bounded spill and equal results
 - id: roles
   lab: single
@@ -85,7 +85,7 @@ experiments:
   check: Reconcile offsets and event IDs across a replay
 - id: quorum
   lab: distributed
-  check: Compare Keeper liveness and majority after voter loss
+  check: Check client port 9181 and Raft port 9234, then compare liveness with quorum
 - id: replicas
   lab: distributed
   check: Verify shard paths, replica identity and convergence
@@ -97,7 +97,7 @@ experiments:
   check: Compare acknowledgement with and without insert quorum
 - id: transfer
   lab: distributed
-  check: Interrupt part fetches and inspect queue errors
+  check: Interrupt part fetches on 9009, check native access on 9000 and inspect queue errors
 - id: ddl
   lab: distributed
   check: Compare local and cluster DDL with preexisting data
@@ -129,17 +129,17 @@ experiments:
   lab: distributed
   check: Compare stable and name-derived Keeper paths after rename
 - id: policy
-  lab: recovery
-  check: Check configured volumes against active disk placement
+  lab: performance
+  check: Verify placement, manual moves and reader references to inactive parts
 - id: space
-  lab: recovery
+  lab: performance
   check: Compare reservations and pressure thresholds on bounded disks
 - id: tiering
-  lab: recovery
+  lab: performance
   check: Observe mixed-age move TTLs and insert-time placement
 - id: backup
   lab: recovery
-  check: Test allowed disks and independent backup destinations
+  check: Check archive approval, denied service writes, permission recovery and complete copies
 - id: restore
   lab: recovery
   check: Restore sibling incrementals and test a missing base in isolation
@@ -154,87 +154,93 @@ experiments:
   check: Drain one replica under quorum writes and verify catch-up
 - id: mismatch
   lab: recovery
-  check: Review mixed-version logs and stop criteria under replication errors
+  check: Pause on a mixed-version transfer fault and verify queue drain and replica convergence
 items:
 - id: clickhouse.introduction.q1
   method: reference
   experiments: []
-  sha256: f5ebb292c0246b76228e7bb10b1eeaa88e7480b0b2e1a0c0f153f43282f375d7
+  sha256: f60e634029ff2a0344ef619d6d56a010ae79a695bb6840699debc9e3727038f8
 - id: clickhouse.introduction.q2
   method: experimental
   experiments:
   - columns
-  sha256: 3094bd5e3b00ff906fd584d6bb0b049f8e9df3bef240ad120846a35202d194f7
+  sha256: 4141823b0c7af13d549879ee320e48c876d7dd701e48f284718ed5283d43700b
 - id: clickhouse.introduction.q3
   method: experimental
   experiments:
   - columns
-  sha256: 82e911ad92511e4e1d588682f1c05748e575e3184675483af5129de54736d52a
+  sha256: 479524deebc2034294d35f67ecc299037f299843962a473f122b5b48b69e9b45
 - id: clickhouse.introduction.q4
   method: reference
   experiments: []
-  sha256: 48aa3e68a28d86494b6de41ca1b9b22362897a392d25f8ed9362901bf5997205
+  sha256: 0aa1bcfe45c1f5516902ba97596f825e924f012ee3ed0e2325131e8fe26d1f57
 - id: clickhouse.introduction.q5
   method: experimental
   experiments:
   - columns
-  sha256: f29f9be9176ab7eaf98f2ed433e821774df5547938af88fc189ad7ee96e8e79e
+  sha256: 99c1f5b0c4b52f92dffea462a556a2dc611e33b80e652adb5772edff72f104fa
 - id: clickhouse.introduction.lesson
   method: experimental
   experiments:
   - columns
-  sha256: 1ee68583cd1ef7834754552f40e1a9e6692d1b2fe9d74bb465fa36f3a5f63ce2
+  sha256: 4417c064898f43130c91eb7cab484af83c5113fa8b153039235f90a2ae8d1bb4
 - id: clickhouse.first-queries.q1
   method: automated
   experiments:
   - queries
-  sha256: d9971a524b2588514ab6e690148b2ccc4eb7a45058433635d87d738155484bf3
+  sha256: 8f52ca0c37dc72364217b67d1663a075f77fb242ecdae8fc0480096e6f9f847f
 - id: clickhouse.first-queries.q2
   method: automated
   experiments:
   - ports
-  sha256: 8a871063620f6f047e6d5bc48fd93e0dd3bebd93e43dbd8f4b3e10fd85f388fe
+  sha256: 3cc60a352ac500ee2e7dfeee63b8fccc20199c60c2d76ed9a4fdf753512b8cea
 - id: clickhouse.first-queries.q3
   method: automated
   experiments:
   - queries
-  sha256: fa82001b4e479ed13577c992ea7e6e1d467ddc6750003d06227e356b44a04cdd
+  - batching
+  sha256: 9139775536e370a1315f4b6451b4e8c12947114423d23cd584ba6a5654ade828
 - id: clickhouse.first-queries.q4
   method: automated
   experiments:
   - ports
-  sha256: 56b46dd3bc9aa279e5292429c4f2a0b3d946a3065a9b88ced7218d60a078eaa0
+  sha256: d7cac2fdc78f1263eb19b3523c0efe6d9de9910fb3ca1f00f80d6c06aaeaa80e
 - id: clickhouse.first-queries.lesson
   method: automated
   experiments:
   - queries
   - ports
-  sha256: dcb7cb9cebb155afc651291bedf19979395a8ca91cf0c9dd26f82918c67dad2a
+  sha256: 1fe56184521c2590e1e689cf3dc60ec3acccd175458f87cb9b99ef220ffa9785
+  supplementary:
+  - batching
+  - config
 - id: clickhouse.mergetree.storage.q1
   method: automated
   experiments:
   - parts
-  sha256: 339f89c928b4c8d98ca41f39c0b3080dc457e774234d79447f2864f8ef92a4e4
+  sha256: 1cd3df43aea1d3ac73bb2ddc6820cdd7459c6120525ef8f91d7bda94e59ebcce
 - id: clickhouse.mergetree.storage.q2
   method: automated
   experiments:
   - ordering
-  sha256: 5dc5f81ecf401a5287981aee041d50abbcb5196a77cc95cb593461afade2a64b
+  sha256: 1e48bf4a3296b6df7561b9c4535d3c45cfd0b11107bc61574f785fe79b88b21a
 - id: clickhouse.mergetree.storage.q3
   method: automated
   experiments:
   - pruning
-  sha256: cf2fc7e6f61cd9ced3b22ab0b0820232194b2f443860907298929fee911512d9
+  sha256: b809871d609bfbaaee7e2991138ff8becfc7e02c86a1518777781c65ae731797
 - id: clickhouse.mergetree.storage.q4
   method: automated
   experiments:
   - parts
-  sha256: 726235f8e65b8b4f028c5719f076ae986a38815f5eb806804454eb912c00994a
+  - ordering
+  - pruning
+  sha256: 21bd2b32895c8a21f4be15c7edf09aa950835dcf3d38d46dbe0aceb6f0fa57fb
 - id: clickhouse.mergetree.storage.q5
   method: experimental
   experiments:
   - batching
-  sha256: 8841471834cf93fcb9c5e629306f9632fbff90eb8d67400106eba3c0ec11a452
+  sha256: 05ad5039a55c909d68ed55b8a73bd3e4e467910601107d949541c012a9b9681c
 - id: clickhouse.mergetree.storage.lesson
   method: experimental
   experiments:
@@ -242,351 +248,381 @@ items:
   - ordering
   - pruning
   - batching
-  sha256: 2c8918375772c9bbdd95b6a77eb631946941e959e2453e8b293d81cbb8107669
+  sha256: 79114f2f341a3c2430fe260eb8f6669d131867160348b1821f1de89908b803c7
 - id: clickhouse.integrations.q1
   method: automated
   experiments:
   - postgres
-  sha256: 1f61ee3db995e89f461d287b7df15ce5744676d442cf99a00bbee369b72245b3
+  sha256: 0e96cea172edb917db9dcc8a664e1561ad8bf7a6ccb174d7743d4a87aea59cbc
 - id: clickhouse.integrations.q2
   method: automated
   experiments:
   - queue
-  sha256: ac3e23ff6a49e7041dcdf3c8a508b4c1e1ca8d5740911db0516d77a338ff90e6
+  sha256: de2c7ed46443cd0bb77dfcc6cc56b0e408738a92ad0103473d05e1c9dbd6d99a
 - id: clickhouse.integrations.q3
   method: automated
   experiments:
   - postgres
-  sha256: fe6318abe409bd3bb21b69d1a7812967b30e856a80edf756d7a01517ccc641dc
+  sha256: 933e571211d2ff1d822fc5997f639033346719d5fb48e10cc88144050642dd46
 - id: clickhouse.integrations.q4
   method: automated
   experiments:
   - s3
-  sha256: 2e5d9bd71cef126835934bf7031026b21d53a1ccfbb2b9df1e06973149839ca3
+  sha256: 1a6339f7c341f90a5f3baa37cf64883e4b4f2eba3751045660fc07219b04231f
 - id: clickhouse.integrations.q5
   method: automated
   experiments:
   - postgres
-  sha256: a18b53f2073399b99b1197f014c68b846ffb96d4de44f14ed95949f957dbd81f
+  sha256: 0dcf64fb5983fef6462db54046ac6c3946ec6a460fade359bea0d46cf6775be1
 - id: clickhouse.integrations.lesson
   method: automated
   experiments:
   - postgres
   - queue
   - s3
-  sha256: 71e5eae2296b1ff584a9f65ca13581f5c98921bc3e9107cbd71ea122491a213a
+  sha256: 5b747696ac90bc28994a54badd299c923d75280a1b24bdae6246fab7efa829f4
+  supplementary:
+  - kafka
+  supporting_sources:
+  - https://clickhouse.com/docs/reference/engines/table-engines/integrations/kafka
+  - https://clickhouse.com/docs/reference/engines/table-engines/integrations/rabbitmq
 - id: clickhouse.mergetree.merges.q1
   method: experimental
   experiments:
   - merges
-  sha256: 72fe4cd38b3c4900d2ccd575cde89cc92896ccf1aeade597669e60a17988b033
+  sha256: 303c92a6a4f138b78bef84ba5346ebbf4cbaa1ca54ab884f2c78c02b2f9e274d
 - id: clickhouse.mergetree.merges.q2
   method: experimental
   experiments:
   - merges
-  sha256: 0a05cf217e18082a196a99c95f334dacfab4fa1010f5df58f94e6df6d071c8df
+  sha256: af9666cc3b779da422f9736c0d9b0190cda069aa44581a86a0ec7522bc46554b
 - id: clickhouse.mergetree.merges.q3
   method: experimental
   experiments:
   - merges
-  sha256: 938ccad44a47a05a2e7fd7dae303f541a1af7263611c215ac26b714933770c9f
+  - policy
+  sha256: 68d7043ff9e6131f136ae02fa0cae0306ecb67c9573326d61600bdda3575e875
 - id: clickhouse.mergetree.merges.q4
   method: automated
   experiments:
   - replacement
-  sha256: 323395975134a996c30f2d524b2be834422fc7d2704540e3683c2ffac828ddf3
+  sha256: 3a8021ec339eb61a7d0a7c779b92d2c71aabd9c595836e59d70e1f3957a221ed
 - id: clickhouse.mergetree.merges.q5
   method: experimental
   experiments:
   - merges
-  sha256: eec92b8f6d3268986fdb9f45935956660fd9dbf1ba43da728f9d9501cda1602c
+  sha256: 738a8c7fd312b3eaa589aa00f23f9b0fdbaeb2680ae129cfd0eb0dfc5ab43f70
 - id: clickhouse.mergetree.merges.q6
   method: experimental
   experiments:
   - merges
-  sha256: 016f741117d5be6c30aa7bdcd724f76b111f8c52ca7b6334db638b3d286714f4
+  sha256: 83ddfec6364bc79697a3e9a4e7b9b1d6d5e575a7a268a5a8421d456aced3a916
 - id: clickhouse.mergetree.merges.lesson
   method: experimental
   experiments:
   - merges
   - replacement
-  sha256: ec60cb952d5327f17e3875e1a27975053dbd1f224e4bf7813e5d3368ffad8612
+  sha256: e4cb673b0e11f234af8cb07d48cc9f3574baa373743c150893703a14995ae2f6
 - id: clickhouse.mutations.q1
   method: automated
   experiments:
   - update
-  sha256: 4809c234d5843b43792135a250bc862b29e1c9a6f5ed903df27edb26f4c41762
+  - delete
+  sha256: 526ae979358be852659b59d8a780455ec83e10f8662e55a051daedc7cbf41281
 - id: clickhouse.mutations.q2
   method: automated
   experiments:
   - update
-  sha256: d6e3855dcff863a9a8e1541296141533e363ef8db824388c4e675e802beec3df
+  sha256: f0914183be229dc6768c4451519da5118a6bb38a4db429a7b9f5928e860dde5a
 - id: clickhouse.mutations.q3
   method: automated
   experiments:
   - delete
-  sha256: 3df58c1de96939a360e81a33ff5afc22094bcdb15cde10ad292130d981100f92
+  sha256: ff33dec4bd7f75ab37d11dd96d4619958fefea08b82a6ad2f568b3d4b3b7ff84
 - id: clickhouse.mutations.q4
   method: automated
   experiments:
   - update
-  sha256: 111f5cc25518e232bc504ced68d295d354c6a0ae3ddade04d110f91139d010d4
+  sha256: 5f7a9086d26270cfb7a60c18edfbaacca187f9cfb7944608191070dc4e68098e
+  supplementary:
+  - replacement
+  supporting_sources:
+  - https://clickhouse.com/docs/reference/statements/update
 - id: clickhouse.mutations.q5
   method: automated
   experiments:
   - delete
-  sha256: ea37e5ec75aea1e7fb258022fd8b054a9125ae4cd1a142d3a707832d14bb510d
+  sha256: 5108567fdfc83ceb9d9a588e69b54dc516ef0026514f1e776641a1526b884e66
 - id: clickhouse.mutations.lesson
   method: automated
   experiments:
   - update
   - delete
-  sha256: 3b00634ed6b6c133caf8fa2216e3ec51a0f4b99d4ba7f7afb42e3e545f8d7976
+  sha256: 1fb95ccc71e29c3b6f0bbb4c715e51ff29a20855ea750b92493013d5017e62a5
 - id: clickhouse.storage-policies.q1
   method: automated
   experiments:
   - policy
-  sha256: e1927ae298c057669c974d311cf4138858912050360c02322ce22c280fc78613
+  sha256: a2b9734531416bf2189b423a6559e51669bb0eed6dde4071910b4d3c6f229a4f
 - id: clickhouse.storage-policies.q2
   method: automated
   experiments:
   - policy
-  sha256: 03bd520ad241ff26208e8f11c68c0d745e007668615588ba910794235299658b
+  sha256: ff0b7e38bff6978888bcf4b15e940485cd8e826e0ff3864606210dd78df74a14
 - id: clickhouse.storage-policies.q3
   method: automated
   experiments:
   - backup
-  sha256: 4068a40e961ba9dca2325ffc963c194e4b0c8e25c2e95cb686676ed75013cdf8
+  sha256: 4ebd3126ca34e44980725f44cff254bf2655303a21898ee2ef2b9ba14b248b08
 - id: clickhouse.storage-policies.q4
   method: automated
   experiments:
   - policy
-  sha256: b1178ab109d71562496241168c22c9e52ce167279e4786f46c891ec3d5f42ce1
+  - space
+  - tiering
+  sha256: bb34819ff7eb1100727cff8be2153d086008b1ee1060d847b033f5d270e0ccd2
 - id: clickhouse.storage-policies.q5
   method: experimental
   experiments:
   - space
-  sha256: a2bff112e94bb6f8de1f875032327c5f94f36f4d434c44ca4950532a6e56874b
+  sha256: 466a1c1ea1f1b8c0aac34f1145ee9e9d1a3fd061b0c2422f4aff22743a7bc23e
 - id: clickhouse.storage-policies.lesson
   method: experimental
   experiments:
   - policy
   - backup
   - space
-  sha256: 83f3f7170aa459bb5304823ec4d73075447ec1cd4c05d4b9186a88ca019591d4
+  - tiering
+  sha256: 51396d27bd385571422035917fb90c5d393a149ae56aee494fe34524acdddc3a
 - id: clickhouse.keeper.q1
   method: automated
   experiments:
   - quorum
-  sha256: de8a46ae2b302b18906a8f932dc50fe3cea9b1acd1fa4af0c58113bd20d8a0d6
+  sha256: 1f5193d9dfb9d9d418b9d412e27b2c8d3f55ec7c557928524005469b7a60a643
+  supplementary:
+  - transfer
 - id: clickhouse.keeper.q2
   method: reference
   experiments: []
-  sha256: d8a135355ca37019cb396a968d21b64783408066154a50d8c08449a7f67c9ea1
+  sha256: 61aaad6cb194fcdde675378846e09863d73db8b7c5316c6a7897390b86b929a4
 - id: clickhouse.keeper.q3
   method: automated
   experiments:
   - quorum
-  sha256: 6c111598baed19cd567e42e2324e4ef919fcd2600961f3f8d4efe75289b1dcb0
+  sha256: 3400648a5a4292ee03dce206aa85e2aedfc65b6e4d9280441e97bbcd89c84743
 - id: clickhouse.keeper.q4
   method: automated
   experiments:
   - quorum
-  sha256: 0a6f7fbbc842f8fd37b69464433533c2c7ed6c10339e9470c613097c97359b57
+  sha256: 4a95260a36a954b763b03e6a5095821f37a461c5bf5e9b0fc19eb7ac48a8e9ce
 - id: clickhouse.keeper.q5
   method: automated
   experiments:
   - quorum
-  sha256: 1721b355de0b3ead690dc044b381880b33205e67c1fb40a042d2206ef28d45ac
+  sha256: 71021028ee6bec2815caec0e4c30452614f5f8702f51cf2a2c27460de4637fdb
 - id: clickhouse.keeper.lesson
   method: automated
   experiments:
   - quorum
-  sha256: eb729c71c8c2546c1826897483f6e5eba8f4d04a841a1dbbd8a528baf6c511ed
+  sha256: f1e0e56fda2e1fe0440cf4745f6fe9fed80694449a42a0ce7ae77951222ca2c5
+  supplementary:
+  - transfer
+  - ddl
 - id: clickhouse.replication.q1
   method: automated
   experiments:
   - replicas
-  sha256: 0ae5a59ea53597626e9738f29949bc4345ce96e7f6bd122dbe208f2b13a9bf12
+  - ddl
+  sha256: fc45563dac685bc1266eb1b97cd9e190f9fdf0de7a59abe3157ba29df6da4383
 - id: clickhouse.replication.q2
   method: automated
   experiments:
   - replicas
-  sha256: eea39563c280150bbd057c3dd3e48d64c14a8b251bba6b779f46585f26ea8001
+  sha256: 6ff873e63de759de865589b9d80482d8a78c4de85ecc92310dae41e28bfe6e8b
 - id: clickhouse.replication.q3
   method: automated
   experiments:
   - session
-  sha256: ddab8e18a65517b42b31d1b1b220cb7fd60dc348f21e59d66d414186ef724ce2
+  sha256: 1cb1373ab44cb2c1020d68beac7f0ba34d207fd45b80a4e383bede6092c511a4
 - id: clickhouse.replication.q4
   method: automated
   experiments:
   - writes
-  sha256: d508c5d0ea5c43cb8d07dbae2a44b50bb481e8866ddfeac727641d618ab150f5
+  sha256: 29f05bf9c8e75b460b8966984d149c6a62bf0f8a7d811610dfc56d604014df1f
 - id: clickhouse.replication.q5
   method: automated
   experiments:
   - session
-  sha256: 2744b9208a4fbcb267daf3b7352d102b3e5c2d63816422c7bd45e198228ee4ba
+  sha256: acff47ef6b47546d871042684859694a688d88a1a251690ce0ccfb6848c49b4f
 - id: clickhouse.replication.lesson
   method: automated
   experiments:
   - replicas
   - session
   - writes
-  sha256: 65b24e2ba4b4ff6e15949f357244746e5972929602cd09d696790d14d1cf5c05
+  sha256: 27760416f17319f11bb6891a5ab1bda07ab3158e3a2215ea77ded33d996ecebd
 - id: clickhouse.networking.q1
   method: automated
   experiments:
-  - ports
-  sha256: 3bcbe00ea8a8ee44113bc64cba5c7097bea14eefd97594df70ac0013b51c0506
+  - transfer
+  sha256: 5998665b9344f0ad2e94454a855389db0080087c609601dc430d3f8daf296553
 - id: clickhouse.networking.q2
   method: automated
   experiments:
-  - ports
-  sha256: 536733ecec5786544afc711539571bed6805fa695f3f83fc6e2b54c080e55482
+  - quorum
+  sha256: 82719c3d367d9ac7655884b3eb4fc33e60edcb1c9a29fe0e47a1db2aeb9f929a
 - id: clickhouse.networking.q3
   method: automated
   experiments:
   - config
-  sha256: 221a50360766b07fbf45e3ae69c3702155862446f4f90e8952db296a1df00522
+  sha256: 8d31e5f1e33043f74b2fa1fbc0f6b5ba145e5be17daa0f1ed8a8942b96c8f8cb
 - id: clickhouse.networking.q4
   method: automated
   experiments:
-  - ports
-  sha256: 3683c004f56fae0e56eb184d760972ddadf35934293f9a31be2bd1c57856cbd0
+  - quorum
+  - transfer
+  sha256: 67b8c48cb732fc26878578d8bb4657cd7433123fa8aa3a48b019212f0aa54bb9
 - id: clickhouse.networking.q5
   method: automated
   experiments:
   - transfer
-  sha256: a3e0b67b29abc901a15407f8fa32c8b04aacfbb0a2da3849a398a6dd2183b703
+  sha256: 199a144a8739ad33edcd78c322b3323b66be8a86bcdf4f360eb18e10911cac4c
 - id: clickhouse.networking.lesson
   method: automated
   experiments:
   - ports
   - config
+  - quorum
   - transfer
-  sha256: 9b727963aee6e1f375a2de9c75dad86f7ce821c0585e08e807fcea3bc4049425
+  sha256: 4353013082acaac78d1ce34af24dd70cd6c48b7f091fff8ed903654f0f6ea9b8
 - id: clickhouse.distributed-ddl.q1
   method: automated
   experiments:
   - ddl
-  sha256: e821bf2c005e75b0e92d03535e8fd7999d46ef33b2565078cd4d4a63ce737885
+  sha256: 7e53c6c699c66340f8dbc61ea860316eefb9a37e0779365d6d6f944684238f6d
 - id: clickhouse.distributed-ddl.q2
   method: automated
   experiments:
   - replicas
-  sha256: 3cf1289f74d60db08d2dfb21023dc7e0e9cd9516e9fe283aa0f26de4fc8612d1
+  sha256: a35594452132b6414d6518c7ed15867330987b546ddda9dd9ff9af5efff2e2e2
 - id: clickhouse.distributed-ddl.q3
   method: automated
   experiments:
   - timeout
-  sha256: 63c505a137b05c1c326f6fb0f80cc666bca2ee6bc0a440c49931f8ef6ede67e7
+  sha256: 29ec2356931f03684c7cd966aebf8bc87f76768d0c3c5e8d4614301c541cb9d7
 - id: clickhouse.distributed-ddl.q4
   method: automated
   experiments:
   - replicas
-  sha256: 1d6e8d6217c527d11b82e64479f1c307f232ee30f5cd23cf725d91b0a2e524a5
+  sha256: 44832ab219ea7cfe65f64e0572d0008e00630b3a9a5ce7cdd4f28bd17b692dab
+  supplementary:
+  - rename
 - id: clickhouse.distributed-ddl.q5
   method: automated
   experiments:
   - ddl
-  sha256: 053f56f50f031c20bc57354de2783f6bf09277a17dad7ca6287e38f079ff565e
+  - replicas
+  sha256: 7e6cda55d516eff2efd912353bb366248c4f9bde2f3a8d56492a5bcc3854791f
 - id: clickhouse.distributed-ddl.lesson
   method: automated
   experiments:
   - ddl
   - replicas
   - timeout
-  sha256: 4082c9ee488bc6b961f73138edec442214c88d8c6d4b2c195e7122298750e4e9
+  sha256: 5390ccbfa1cfa1a7b4835c91e55bf1e560a6232761258c17e19e7da50e7c67c2
+  supplementary:
+  - rename
 - id: clickhouse.distributed-writes.q1
   method: automated
   experiments:
   - routing
-  sha256: bc6f706f80d46d2268ea956dd931362fa9688de9c4acd35217ff3280b6166cf1
+  - replicas
+  sha256: e75aa0568fdd4e8738dd0d04e2e6445e2b8962dbcc3b642e53cf2a82aa20ce72
 - id: clickhouse.distributed-writes.q2
   method: automated
   experiments:
   - routing
-  sha256: 4b6554c4718d412e209d3a92ef070b1a262acc25f1620263cc4dcce4fa5ca855
+  sha256: 107b46e0060bc7d7827a6f93baa86317796cae21010be1f6a7778b8c759a2cbc
 - id: clickhouse.distributed-writes.q3
   method: automated
   experiments:
   - forwarding
-  sha256: eda96af87ef1cb28f4d147e8de28a325f5e30de7efc6077995b3e42b732d2448
+  sha256: f44589e6243fbdc765dc42cf9bb8df775739e5480b766474f501f2966aaac984
 - id: clickhouse.distributed-writes.q4
   method: automated
   experiments:
   - forwarding
-  sha256: bcb294caf61bf435723f1ac5d1375f248087aedb69c391b02866bcc01b96f403
+  sha256: dc3e33987f33464e6d317a66eebb5b65e89447310058f454f2e3d2de1e4153bd
 - id: clickhouse.distributed-writes.q5
   method: automated
   experiments:
   - forwarding
-  sha256: 5daaf92d61b04bfe6ff9397388ddda7f73ae0ac3563368e2130a640f441d6baa
+  - transfer
+  - routing
+  sha256: 3ea39111422e92678a5af001de66ef2f37907d8523303bc3e881499ede18bd2b
 - id: clickhouse.distributed-writes.lesson
   method: automated
   experiments:
   - routing
   - forwarding
-  sha256: d7a5494a0b8e67483428dad392f45118294e189c5cb709087fd35c8784cd746a
+  sha256: ce7d10723844eec7374b31c20af8d3a91a6a6667dfccadf7041bc71b1c1fcb89
 - id: clickhouse.distributed-reads.q1
   method: automated
   experiments:
   - routing
-  sha256: a0592b2d00aeb9fa0d9b1af30f7ade72705edd44b56bc2bf4cf284297207f699
+  sha256: 3658adf8015785108f6e966fca50a5f940a2bdda21d741262891e5da9d1f9ada
 - id: clickhouse.distributed-reads.q2
   method: automated
   experiments:
   - pruning-shards
-  sha256: 5dd55359065c9cf10a9b4be20d3535235769c4cc6ea7e1f402cd6bce97a4da26
+  sha256: 583d69cc65ae5dfd24fac3d237288be54eccaae813c946287a98ac3da3cc8932
 - id: clickhouse.distributed-reads.q3
   method: automated
   experiments:
   - logs
-  sha256: b383ba5f730d53c8c5bcb80e4d2eb7691df24141a464f18d6069e9e0181a0dd4
+  sha256: ae98e6c0577239a2ed1fd28f95a55b5c54b2190a6a6a438fd87cc88bcf0686f9
 - id: clickhouse.distributed-reads.q4
   method: automated
   experiments:
   - routing
-  sha256: f8df0a211abdcdcb76de1a1172ad1c0c21868919e39ed76126a9c3d6bd62ad4f
+  sha256: 76aa8f91e39edacba8e71b2b19c32add3d5d29d3e2648b2d14f846bdf84e66bc
 - id: clickhouse.distributed-reads.q5
   method: automated
   experiments:
   - pruning-shards
-  sha256: 73b25ba25daab34d49f0fa681e69e1718989d5846a1f08547432583f4fa26e13
+  sha256: b6bbfd7b6448a08d126d130abcd20641d43951cdc82727395a266fbcc6c9154c
 - id: clickhouse.distributed-reads.lesson
   method: automated
   experiments:
   - routing
   - pruning-shards
   - logs
-  sha256: eff867868941cbbb9a9c97923e620bb68063fcaf8628023a44f9fef4a6462f29
+  sha256: c5eba175a42d1fb0e619d9cdd751570e544be64d15cfe9c0e7756066de31d295
 - id: clickhouse.monitoring.q1
   method: automated
   experiments:
   - metrics
-  sha256: 41621b35c8bf22a6960d74794dd20bdfe743cf5692ff7b68c684e7af6bcf3ba6
+  sha256: 45a4af4c11de4931a8e18470a6cbdb46205cea81bac461636faf594d9cbc439e
 - id: clickhouse.monitoring.q2
   method: automated
   experiments:
   - dashboard
-  sha256: 3382f7fdf20afe6fd7374afeb3e1905405c5d2c958e79c2bc8c80f5f98d91f46
+  sha256: 56ffc9cad9b795d8739bfdd5e313d783c3bfa81fd0520da807d51b69ebf3e342
 - id: clickhouse.monitoring.q3
   method: automated
   experiments:
   - metrics
-  sha256: 20e22e00f9683a0a23d170d7e9c6d43add3c3af573066a7b570e30a9c926d57e
+  sha256: 8ac791f963d8dc7669db0f3e12289ef71e3fb30c33aa9b38121b69c7ca9c0434
 - id: clickhouse.monitoring.q4
   method: experimental
   experiments:
   - history
-  sha256: 2f548e304912767e80b6279453348b98ea5dafe8cce1d839a5b5ea002636be7f
+  sha256: b5bdee18376ed96dff794f73dcbf007a8712be951a90f5642d2c07ed9dc87b38
 - id: clickhouse.monitoring.q5
   method: automated
   experiments:
   - freshness
-  sha256: b634e2a762bc032090b600f5d7bc26885e2d18ad537dbc3c41ad8c3e3b5863f8
+  sha256: 16180bb0fb02c7643d56cd45d42caaca6b65ab8d2839c649c8b017a2c08a4ec9
 - id: clickhouse.monitoring.lesson
   method: experimental
   experiments:
@@ -594,128 +630,140 @@ items:
   - dashboard
   - history
   - freshness
-  sha256: 674c5ce6c7f8003071766b8bebbb5b7f868d0adb4f4a25c23baad6b1d9484b79
+  sha256: 5cc02fb6f97ae64c9fd2b94b7f6bf404139ee8d3e01679b36b4794a3d814d7da
 - id: clickhouse.query-diagnostics.q1
   method: automated
   experiments:
   - logs
-  sha256: ef602f76cfea1b3fa7b679de67c45044eb87e7beb0abdf4077a0ec4016714951
+  sha256: 5a428b7e940e844461d263347db78053856d856114524657963d413ee5351b39
 - id: clickhouse.query-diagnostics.q2
   method: automated
   experiments:
   - logs
-  sha256: 7a7ab9d756f3d20a3592130d3b0ea910d7925f64cda22d4e1cb01ebfb1d6dbb9
+  - threads
+  sha256: e292889ba6d4332fed209d63dd5593000f9a093754f757987451def48c083c74
 - id: clickhouse.query-diagnostics.q3
   method: automated
   experiments:
   - pruning
-  sha256: 1e09bcf1f9aad64ed3347f0ef778fedc4179b1fc15a8c3a32dbc0131a922d4ac
+  sha256: 228f15f3587574fbffa2b148e60f86d1d7bf1e345038d4326da5839d4194e97b
 - id: clickhouse.query-diagnostics.q4
   method: experimental
   experiments:
   - latency
-  sha256: 08235c5e816e30ac7115b7a27ec55fe28c8717a02c1ebd1a1b74f768632f8125
+  sha256: ed57c1583a76049ea6ce2df1218ef8b2c2c89dacf542db19a2d40deaece1c3d8
 - id: clickhouse.query-diagnostics.q5
   method: experimental
   experiments:
   - latency
-  sha256: a2e4be76a7c3dfbe08257a21778e9142cc450122ac89d2b44faff92cbedc63ff
+  - logs
+  sha256: facde33b5be5c9acacb1b2d1982e123192d92a64a303ca8411ed11b524d571ec
 - id: clickhouse.query-diagnostics.lesson
   method: experimental
   experiments:
   - logs
   - pruning
   - latency
-  sha256: d300dc12178c1b60da831e9ea37b427501921710854afeeb552b5c704aa6544c
+  - threads
+  sha256: e24bee743f07c8b11f3436755fb4d5f5e8224d11e6cd81ab38d584eb2cc31e27
 - id: clickhouse.query-parallelism.q1
   method: experimental
   experiments:
   - threads
-  sha256: 1c7a7f93c3ff13db1d4ba1ae3f06608d431014a63fc2ddf68ddb4a4fe135ece0
+  sha256: 92e073b60e8dd37f310ddc514dd8820de30ddb095a141200b015ff86636fe75d
 - id: clickhouse.query-parallelism.q2
   method: experimental
   experiments:
   - threads
-  sha256: 33b889d436fe925d2a87c11e6bd510b68d309df7178002f4a7698b1439528cc1
+  sha256: 54a4c98c90356007f8e3b7b004ad28ae997aee655c600c15322869a72d698d34
 - id: clickhouse.query-parallelism.q3
   method: experimental
   experiments:
   - merges
-  sha256: 957144c88735639711d83a7ad985c8500777f97f7627061bd5009e0d5abf6a1b
+  sha256: 6ba4f9ffeb556653f0cc6723de43fd10da494e08abc9b20f2bcfaa1f5a340ecc
 - id: clickhouse.query-parallelism.q4
   method: experimental
   experiments:
   - threads
-  sha256: d5dbb4eff0fa24a60e193d8757248c3026f4a9c8ca27024f723b82904fa8bc51
+  sha256: 08ddfb441ef19d12686a023a0dfa1d51ced106fa3aa055a262d6bd46ba4ce699
 - id: clickhouse.query-parallelism.q5
   method: experimental
   experiments:
   - cpu
-  sha256: 87be68ca523246834c9423f411724760c3a2667787b334c07ab82d537d3cc1d6
+  - logs
+  sha256: 48cf299d7270437cf0844fbad12e1e157da37a8f178076df8f69f61ecc3e546e
+  supplementary:
+  - merges
 - id: clickhouse.query-parallelism.lesson
   method: experimental
   experiments:
   - threads
   - merges
   - cpu
-  sha256: a83a8055dd0773784171176d1e2ac1f28d3eaa43453d8fabfb56eb656e280171
+  sha256: 710c2630b2f940ead77181b8230529bf8ba938026bde157a55545514b0a50f47
 - id: clickhouse.memory-management.q1
   method: automated
   experiments:
   - limits
-  sha256: b44d8b9a342a977edd7a1149725cd698bf3daa62dbd134fb97226c09fdbebf8b
+  sha256: 7f3911b63514ad6833aed0951bad0c174588b2fca00730698a0fa4952b92f4ae
 - id: clickhouse.memory-management.q2
   method: automated
   experiments:
   - limits
-  sha256: 3bc4221dfa8eab4b9a53e1020bd27afdc5d6bc8e625eb4c6459ef144bffbbce7
+  sha256: 2350c1af036927e56541cc24e1c2f8e1aac6047670f89181eb0af84af39935f5
 - id: clickhouse.memory-management.q3
   method: automated
   experiments:
   - processes
-  sha256: caa6a35f48302f3790186ccad904ff5c4526ed2c4878fe6bb861a61ab4e4c458
+  sha256: 705261237c2b579cc5ebffa0d6c3813c664aa232c2127135c72a1e5c2fabb721
 - id: clickhouse.memory-management.q4
   method: automated
   experiments:
   - limits
-  sha256: fb4fcd4b347fba003e3bdfded651c71843d2ba4a00b84bc7d3f632dd8b0a5bad
+  sha256: 36b7ebcd05d15753a6892bed33a875f90eae879367ebbe7d41841d9ae7c29ef1
 - id: clickhouse.memory-management.q5
   method: experimental
   experiments:
   - spill
-  sha256: 49a607d2de468b0649addeddefac366af21f0382c340528c6cc530562443a9b5
+  - limits
+  sha256: eba61338906e89021dc8c3f38afa46e414294dd6363418621835ea12b8215ccb
 - id: clickhouse.memory-management.lesson
   method: experimental
   experiments:
   - limits
   - processes
   - spill
-  sha256: cdb42c6157826db2e916f89442ea9fe877a467dde029a7405d94a52a1926c467
+  sha256: b73ea2c06466dfa1cf3f7185b4509ae72a75f49f87c4a622cb069557703ac6fd
 - id: clickhouse.disk-usage.q1
   method: automated
   experiments:
   - policy
-  sha256: d404eb87cca086e85afc28b3fdf2d3a893967961cc4a40733d866d348fb48221
+  sha256: 93a6156e82256afa790171b5a4cc34ce429955ca8c55348f83f5f09973ed3e7e
 - id: clickhouse.disk-usage.q2
   method: experimental
   experiments:
   - space
-  sha256: 2e94ed3187389b789b0c50ef5a5949e824274f3b93f8643959546aaced5f6666
+  sha256: e3b368427692f1e895ef98d4b13c5eac859b98739e23143f83b7221eb7ac1748
 - id: clickhouse.disk-usage.q3
   method: experimental
   experiments:
   - merges
-  sha256: 9b1f645ac63b45ba053c428cc10fe3fee88a8dfb03955601a1b55dd90290fc3d
+  - policy
+  sha256: bfb6c44c273733de7a69f9d9767f6f3284d4e8814b1f5f96855a1066e70a4bb8
 - id: clickhouse.disk-usage.q4
   method: automated
   experiments:
   - tiering
-  sha256: cdf7dd775da4d1b66f1e0007c798f89023123a26bd6aabc8ffa4906e6cfcff0d
+  - space
+  sha256: e8616dd9f4d7ff9fe6e443c4e46d3e4b8ae54d75071e1719823d556829af1ce0
 - id: clickhouse.disk-usage.q5
   method: automated
   experiments:
   - tiering
-  sha256: f59cb214d148bbe9590430f9f5bdc5ec45a7af5a09fc089b577ff0238626cc04
+  - space
+  sha256: 960ccaf1759d6023d98e5b65e29c84aa9bcc4b86fadc67610c2b195a6dd5170e
+  supporting_sources:
+  - https://clickhouse.com/docs/integrations/connectors/data-ingestion/AWS/integrating-s3-with-clickhouse
 - id: clickhouse.disk-usage.lesson
   method: experimental
   experiments:
@@ -723,32 +771,34 @@ items:
   - space
   - merges
   - tiering
-  sha256: 80e56429de78d3dcff4d8d814f64d3d36111689647b532f5ec5226f0079213d7
+  sha256: ae2562e284ed6b0bb6f01f2fc3aebc93d545ae144c197f46449219bd5cbd9304
 - id: clickhouse.access-control.q1
   method: automated
   experiments:
   - roles
-  sha256: a5ef00edfc442e6790c05f2cd17b3bf3af820fca12368aa589b608a64e681551
+  sha256: 74837705d467cb754dccb79d3160fd87193f7b3c87403d2c591bdbb02408ef11
 - id: clickhouse.access-control.q2
   method: automated
   experiments:
   - quotas
-  sha256: b628c40c45b8912695dca3210d21bb01d85c1272885897dc64b63e765a36f653
+  sha256: e8ebc5d97fa2bca16e68e6e21df2a28c9b02133474e3d55229df9b780f178206
 - id: clickhouse.access-control.q3
   method: automated
   experiments:
   - grants
-  sha256: 5739930c2a1ebc42119432a64668a03c840777aa51d2d3239c963ca551cbacae
+  sha256: 8fdad8adce0947ed80e576e6b60f7c7822aaa16436ec5fe299ed0bfee0bc8e93
 - id: clickhouse.access-control.q4
   method: automated
   experiments:
   - quotas
-  sha256: fee064cfffe9bbb9b7892d776c5aefd42980a4521c25904f1f265268ea47f514
+  - roles
+  sha256: f61566b1a947af2fd29eb0dbc458a831d748e8d6b8fbfeb1749eeffd8c01ac6c
 - id: clickhouse.access-control.q5
   method: automated
   experiments:
   - policies
-  sha256: 385d4cd9d03460c1d0100f1643aae959d43deb67856c13218dabbf46fd87dc33
+  - quotas
+  sha256: 0cafd7bd2b2883baa2f9c659112d29c8328cd5586502428d1b3fdbc8fd3e7ecd
 - id: clickhouse.access-control.lesson
   method: automated
   experiments:
@@ -756,220 +806,238 @@ items:
   - quotas
   - grants
   - policies
-  sha256: c870b0f6d002b3c03bafe437976d4fdfc0b068854a41ac1a70af1dabea011e52
+  sha256: dccde0fedacf81493e0a78e848f28813324839b42d9fa1bfcfb6dee06b3a8dc2
 - id: clickhouse.backup.q1
   method: automated
   experiments:
   - backup
-  sha256: 8cef6e0518fa900cb674af6813ba6ff50f9fcf7f36dceaa2911076194e02f8b3
+  sha256: 7ab9182ec59e86620d49e0e30ed4713efa31d1ed7188ccfe2c0813271fb349bb
 - id: clickhouse.backup.q2
   method: automated
   experiments:
   - restore
-  sha256: dbee82ed7b5546190f853dc69756dcb3cae5f688fe4cef1942b88b87f0c52256
+  sha256: a974c3f9e814dd1d2363391d4099107525da04e7a4cad080156a80d78927666e
 - id: clickhouse.backup.q3
   method: automated
   experiments:
   - backup
-  sha256: 09c2c245cc09a7f706bfd6c87a85e27d6f2ae3a5d4b972d82ee7369a908900df
+  sha256: ee380933f9b7d413553cf431962b78dfc61cc37afcc63ca3b9e379f1c509448c
 - id: clickhouse.backup.q4
   method: automated
   experiments:
   - restore
-  sha256: f1e60c8ce5304ce376858a3c0ec3cabf7a505b128287a7206d0b3e5ba4bdbe24
+  sha256: 0ce5998ce4d5dbdf397eb167e529673a968850411c2c714372acc2c6c48218d8
 - id: clickhouse.backup.q5
   method: automated
   experiments:
   - restore
-  sha256: 63718c8dc88f9ce1b73706a9bea27fe04cb1c857c5ce2d3582491dae02bcc467
+  - backup
+  sha256: 6876c20bd2dbfc1af0bbcffcfca85f5ee71cacd78a0942d93d846b7f4d964a56
 - id: clickhouse.backup.lesson
   method: automated
   experiments:
   - backup
   - restore
-  sha256: 55265a93fa1089aeeeb019156c3382a4512a0ad192321a5836830d2b03a84050
+  sha256: 1a61c7dc7dbadc4df3db0759baf6eb301ed84e5284475187279115144e431314
 - id: clickhouse.deployment.q1
   method: automated
   experiments:
   - config
-  sha256: 68658902238c1a49a38d5c1c6280aa587459804fade691ade4427ca5910f9e7a
+  sha256: 59fe02b34a73d57b38c597a19cde4fe516d8a500c330e53ffa84d8b2891f9943
 - id: clickhouse.deployment.q2
   method: experimental
   experiments:
   - versions
-  sha256: 61cef94a54fb031562a9003016d327ec7163208775950f2f5312a60388bcafe3
+  sha256: 5825ef42d08d26e75310dc6c0c0a5b700de3d4e9c778ae1552640caac9b3ce61
 - id: clickhouse.deployment.q3
   method: automated
   experiments:
   - rolling
-  sha256: 750cdc8e8a1b007b3e682c78b1655ee2f1f10a3270e4c95400bed3bb4dd52794
+  sha256: 1831ea81a42b7931417a67e2adc9b002500ef469f9c3b2000d45ef558a95a4c6
 - id: clickhouse.deployment.q4
   method: automated
   experiments:
   - rolling
-  sha256: c249db3f00dbe39c0b0c638f27a24705b4574d4c5acfac844820e98873644ac9
+  sha256: c52d032b4796d2c89d1075736487f9ee656de97a830fc94106e662989c79b283
 - id: clickhouse.deployment.q5
   method: experimental
   experiments:
   - versions
-  sha256: b5b43cb866285c03a4df5f7350d4056a7150223f722930330f221169e41cb7ae
+  - rolling
+  sha256: 7a24141a8ed13d8053cbf6b486995fd19827495f583ee79c9328a0b92ce38a8d
 - id: clickhouse.deployment.lesson
   method: experimental
   experiments:
   - config
   - versions
   - rolling
-  sha256: c3c3203d1e9f4a89f30a30244afd932dba1518c3dfd245cab157c0385e3b7855
+  sha256: 5dfb0dc973e8503b13dfd20c2c555530372b39e1f2abaae71d9d84b09b0b25c9
 - id: clickhouse.scenario.data-loading.q1
   method: automated
   experiments:
   - s3
-  sha256: 24b0af2fee114bb26591143ead5b2d7b868827df410116c55260dc5e70563a7c
+  sha256: 28eaa21aec104b0e132f700d53fe3963cd4b6c69b2e65cf6161453afd040e94b
 - id: clickhouse.scenario.data-loading.q2
   method: automated
   experiments:
   - queue
   - kafka
-  sha256: 3e305b35ced615c59bd9bae8df4376de156ce4ba5ba347fb7082bcb81f39132c
+  sha256: 106fdeacfef9523a1b3441f87a30ee59b06288178eb382dc392aba0c205a3370
+  supporting_sources:
+  - https://clickhouse.com/docs/reference/engines/table-engines/integrations/kafka
 - id: clickhouse.scenario.data-loading.q3
   method: automated
   experiments:
   - postgres
-  sha256: 5ea0cdb4447155c53c4837b2fe3968fca26763cbad597a5a7854234538ec4b8d
+  sha256: eddf6602246bcc788623f002f99c798fbb564cd6c08b075af36a593a2299cb4e
 - id: clickhouse.scenario.too-many-parts.q1
   method: experimental
   experiments:
   - batching
-  sha256: 71936d0188e740984cbfad0e4319ba453e6b4b110c4e1153e22e852f9faeeba7
+  sha256: 40a9220ee14821c4afd5cab63a2f627ba7d41a46e383b039213a82ee942b58c6
 - id: clickhouse.scenario.too-many-parts.q2
   method: automated
   experiments:
   - async
-  sha256: 75ad6fd69d8fb0bea89fa5304068950325d10298c0e3cc1b94b0a6af056f0675
+  sha256: 01993f2c950eaf91f4989f6e612021f83fe99ce7a268e842d586d4d2ec1dbd25
 - id: clickhouse.scenario.too-many-parts.q3
   method: automated
   experiments:
   - parts
-  sha256: 692c7f005ec04573f1c58d752abca12df4dde9610c6a58b9436eb1948c8bdba9
+  - merges
+  sha256: 77158073b32e52e063d59a991114b8db5deb3ec4c6730d3d2eb3258aadf75877
 - id: clickhouse.scenario.slow-dashboard.q1
   method: automated
   experiments:
   - pruning
-  sha256: c007ac0082b3b7add4fa5cc8ff2bb70bce4d5a0e2f2da83917c0ce67827c0f0d
+  sha256: 78b8ca9382334a81755979da0af4695b63b88c845d2664a6eedc7ab298fef094
 - id: clickhouse.scenario.slow-dashboard.q2
   method: experimental
   experiments:
   - latency
-  sha256: 7138d4c4a07841fff41d33429367d9a60bdebfd003e7fb30b48e33002519f6a4
+  - pruning
+  - logs
+  sha256: f06748b0df4de1cbad963cf28c5380ed6fdd442e328d124cff3c9525691c8ea3
 - id: clickhouse.scenario.slow-dashboard.q3
   method: automated
   experiments:
   - pruning
-  sha256: abcdf873053ee78c07d863f307f9e8945e66d3e083a0d0a2a407836e68e69933
+  sha256: 97b26af474b6c0e21abbc6b273f01c2ae34e95a1f49f526a110ec1dfd21796ea
 - id: clickhouse.scenario.memory-limit.q1
   method: automated
   experiments:
+  - spill
+  sha256: b4a226cf0af1175a287adc397069d0aa941a122d4c04f40aceb32eea701405af
+  supplementary:
   - limits
-  sha256: 7ecf644a472c1485e102b5102a230d6ecdb58750514b36ded84bb5423ebb0bf0
 - id: clickhouse.scenario.memory-limit.q2
   method: experimental
   experiments:
   - spill
-  sha256: f7523db02091d7e9478772f28214a48775add83024233eaf5c272e9087900c15
+  - limits
+  - processes
+  sha256: f1a3fd24072164c7d3f5d11bae46df8cb68066d82ad91325c9ea915a1575dcad
 - id: clickhouse.scenario.memory-limit.q3
   method: automated
   experiments:
   - limits
-  sha256: b9b8ba58c4e7e742233b83816c199842bca5bb46f9270b9f4306efec1ff104b4
+  sha256: 5b87d6cc724889592440ff9cc52668e3d04de88c88fc946a75259090b5e8c4e2
 - id: clickhouse.scenario.disk-pressure.q1
   method: experimental
   experiments:
   - merges
-  sha256: f1088b3d41e0e69b7dda4a4fb7c575082f8f8f97f43a88ff8eac4f9414f10acd
+  - policy
+  sha256: a461c33adb321d40f120ce823a08abee5cc145115408d49aeff193f006fa1f56
 - id: clickhouse.scenario.disk-pressure.q2
   method: experimental
   experiments:
   - space
-  sha256: 9c7b99195a1ef4eb98d2c78d74642e2641731d7babda0fec5017bb26738066b0
+  sha256: 051d1c7e9fb1b4c04ddc05e6d1d9d3a1ffdddd23154558678672ccb282458dec
 - id: clickhouse.scenario.disk-pressure.q3
   method: automated
   experiments:
   - tiering
-  sha256: 9cab327f03f09d5984fc2f3b45b8fd3c83b88cb6611facc19ba32f1abd0460ba
+  sha256: 927f8d377c4425536a581261c4b205bdc8589409875bc040f01acc7bb12d4bed
 - id: clickhouse.scenario.cluster-design.q1
   method: automated
   experiments:
   - replicas
-  sha256: 82041222293f55f12a5fd7e625fa3255b278ec5e2261c0ba92f9ca452c8afa79
+  sha256: e05a7c025e19d7a6d9f3315211b715c1b8c5de7e35b6b92d618f3297f972e512
 - id: clickhouse.scenario.cluster-design.q2
   method: automated
   experiments:
   - topology
-  sha256: 63b716bb5e14b101aed99d4f36f0bb36a5d35e1c606b3f56c5c218abaf897b6f
+  sha256: e4c7efcbff300915b5f9ae8a298a09c76ebac3a1b3766c1fc7a49ba90e1116c0
 - id: clickhouse.scenario.cluster-design.q3
   method: automated
   experiments:
   - forwarding
   - writes
-  sha256: dadc4ab56b5a9786e880633206c6ee99ca64a9322b03e930acbedfdec292a714
+  sha256: 7b81f0e8dfe479a0959003cbe9197b88d7950bb95a57a632365c7b0584d6382c
 - id: clickhouse.scenario.readonly-replica.q1
   method: automated
   experiments:
   - session
-  sha256: 04c427f19ebf670cc3ca8e92529b6da39e02e07b5f1d6e14d6a57183c5e0f88d
+  sha256: 0a5fb50395b35a9ab6a285224ff6cb2fc45a38059df88ad9f50e3dcd03c3c874
 - id: clickhouse.scenario.readonly-replica.q2
   method: automated
   experiments:
   - session
-  sha256: 5149642780d1ea00f7b27002269b2147a2e7f97514ad558aa0bd6f4c999f80ab
+  - quorum
+  - writes
+  sha256: 8465af752fd2399e8e1fb3f5a4c9353d27281aa3acc2139c4251026ee1fdd22c
 - id: clickhouse.scenario.readonly-replica.q3
   method: automated
   experiments:
   - rename
-  sha256: b795161826c081de3eb939187750e7fff47ce88903b4aad724e8dba5018da564
+  sha256: 0e122a8979c588b5e217027f84c8de31998ce6729fd432eb448797c5acce8e53
 - id: clickhouse.scenario.access-control.q1
   method: automated
   experiments:
   - roles
-  sha256: 44da6080bf04d41623077a2a2e66b29c4506cb7b73861fcf58ab75e311119d3d
+  sha256: c72919104de1ec45253fa7c211756478027c3d0a0c6c553a1a9e352b543dc4a8
 - id: clickhouse.scenario.access-control.q2
   method: automated
   experiments:
   - grants
-  sha256: 2a9096eedc6762792321dbba011b858fb3781c567ff4af11070d85a85b78e447
+  - roles
+  sha256: 210b8f4dc975d938cbe32e218516c8622a69c874cfb58fec251cab361436768e
 - id: clickhouse.scenario.access-control.q3
   method: automated
   experiments:
   - policies
   - quotas
-  sha256: 3b179a558c7189edde8f55c4b1938ce55341d989a1d1074353e3fe208c66fe4e
+  sha256: bb535cb45f94c55881b4c9e8c4bda990ed3e65b7949e1107028ee30011e65cf4
 - id: clickhouse.scenario.disaster-recovery.q1
   method: automated
   experiments:
   - restore
-  sha256: be1d2894bbc3d496b35f8d72f531521175985c0ca3cab1a6aff7cc40c76dfdc6
+  sha256: 6dd71d3fc858b8f0a994dd22e45ac18cd5a9fd4656d63b880312a7ea56b1e080
 - id: clickhouse.scenario.disaster-recovery.q2
   method: automated
   experiments:
   - restore
-  sha256: 56b901a3ffb540a778639bc5d9f5e0876285c2b53ad87323d6be303758803fa2
+  sha256: 9131b8c60f1ea029fe6deb1fe37ec8aabc6dcd55f1386ffe726f32eb272a29c2
 - id: clickhouse.scenario.disaster-recovery.q3
   method: automated
   experiments:
   - backup
-  sha256: d2082e4c8aed03a649745a93342facf314e29d06f4a00197cb960f673d10b82e
+  - restore
+  sha256: 30762334c9c99a40efa088fa442f08545f2f4bc2f4159ffe7ec558e22192e79e
+  supporting_sources:
+  - https://clickhouse.com/docs/concepts/features/backup-restore/s3-endpoint
 - id: clickhouse.scenario.upgrade.q1
   method: experimental
   experiments:
   - versions
-  sha256: de6d7487f890b546be76892f634231cb015cbaaa681fc7f8df6cc1adfdc5667c
+  sha256: 21b222c3c2863f1170d12516f57706f5c63f9063839bb8b6ea843bad62272acd
 - id: clickhouse.scenario.upgrade.q2
   method: automated
   experiments:
   - rolling
-  sha256: 7d7f6af43b1614072f70143c442e4f209f8a9fc116a3b7ff0fa7876ab50d94f3
+  sha256: fa5fd3d147d99b3f6b395f108094e7116efaaa15ac698df3194cedc515203b0a
 - id: clickhouse.scenario.upgrade.q3
   method: experimental
   experiments:
   - mismatch
-  sha256: 055c54e5dd7645bf7afeb0b1360f6da0a7e84ea613e6c352e3f1078f46d2490a
+  sha256: 50750a534444d92d2d71ca40c460dc6693a1564632299907bf571fdac6f27416

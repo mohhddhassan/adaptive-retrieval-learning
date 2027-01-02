@@ -1,11 +1,10 @@
-# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
 concept: clickhouse.distributed-reads
 learn:
   source_urls:
     - https://clickhouse.com/docs/reference/engines/table-engines/special/distributed
     - https://clickhouse.com/docs/guides/clickhouse/performance-and-monitoring/diagnose-slow-queries
     - https://clickhouse.com/docs/reference/system-tables/query_log
-  reviewed: false
+  reviewed: true
   summary: |
     Consider Distributed(prod, analytics, events_local, customer_id, 'fast'). The cluster named
     prod tells the initiator where to connect. The target is analytics.events_local on the
@@ -21,12 +20,13 @@ learn:
     fallback_to_stale_replicas_for_distributed_queries controls whether a stale one can serve
     the read.
 
-    To investigate slow requests, remember that system.query_log is local to each server. A
-    client could have connected to any replica. Use clusterAllReplicas('prod', system.query_log)
-    to read the current logs across replicas. Filter to the same time window, type =
-    'QueryFinish' and is_initial_query = 1. Rank by query_duration_ms to compare completed
-    client requests without counting their remote fragments. Missing nodes or incomplete logs
-    limit coverage.
+    Each server keeps its own system.query_log. If an application can connect to any replica,
+    collect logs across all relevant servers using clusterAllReplicas('prod', system.query_log)
+    or an equivalent method. Identify the application's requests by a dedicated user or known
+    query IDs. Filter to the same time window, type = 'QueryFinish' and is_initial_query = 1.
+    Internal work can also start an initial query. Rank by query_duration_ms and trace related
+    remote work separately using initial_query_id. Missing nodes or incomplete logs limit
+    coverage.
 
     With data sharded by numeric customer_id, WHERE customer_id = 42 can identify a destination.
     A filter on an unrelated date alone cannot. The optimize_skip_unused_shards setting lets
@@ -44,7 +44,7 @@ questions:
   - id: q1
     type: mcq
     difficulty: 1
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/engines/table-engines/special/distributed
     prompt: After all pending sends finish, where do the rows read through a Distributed table live?
     options:
@@ -59,7 +59,7 @@ questions:
   - id: q2
     type: mcq
     difficulty: 2
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/engines/table-engines/special/distributed
     prompt: >-
       A Distributed table shards by numeric customer_id. With shard pruning enabled and placement
@@ -76,25 +76,26 @@ questions:
   - id: q3
     type: mcq
     difficulty: 3
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/guides/clickhouse/performance-and-monitoring/diagnose-slow-queries
     prompt: >-
-      Any replica can receive queries. How would you rank the slowest successful client requests
-      across the cluster without counting remote fragments?
+      A dashboard uses a dedicated ClickHouse user and can connect to any replica. How would you
+      rank its slowest successful requests across the cluster without counting remote fragments?
     options:
-      - Read all replicas' logs and filter to finished initial queries.
-      - Read one replica per shard and rank every completed query entry.
-      - Read all replicas' logs and rank only the remote query fragments.
-      - Read only the local log and group requests by initial query ID.
+      - Read all replicas' logs and rank the dashboard user's successful initial queries.
+      - Read one replica per shard and rank the dashboard user's successful initial queries.
+      - Read all replicas' logs and rank the dashboard user's completed remote fragments.
+      - Read all replicas' logs and rank every successful initial query from every user.
     answer: 0
     explanation: >-
-      For logged requests, use clusterAllReplicas or a complete equivalent with type =
-      'QueryFinish' and is_initial_query = 1. Rank by query_duration_ms over the same time window.
-      Missing replicas limit coverage.
+      Use clusterAllReplicas or an equivalent method to read system.query_log across replicas.
+      Filter by the dashboard user, the same time window, type = 'QueryFinish' and
+      is_initial_query = 1. Internal work can also be initial. Rank by query_duration_ms in
+      descending order. Missing logs limit coverage.
   - id: q4
     type: free_text
     difficulty: 3
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/engines/table-engines/special/distributed
     prompt: >-
       For Distributed(prod, analytics, events_local, customer_id, 'fast'), explain the five
@@ -115,7 +116,7 @@ questions:
   - id: q5
     type: application
     difficulty: 4
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/engines/table-engines/special/distributed
     prompt: >-
       A dashboard filters on customer_id = 42, yet every shard is queried. How would you test

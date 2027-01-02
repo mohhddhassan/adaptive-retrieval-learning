@@ -67,18 +67,31 @@ describe('the app against a real server', () => {
     }
   });
 
-  test('home shows the map, the draft banner and the locked scenario capstone', async () => {
+  test('home shows the reviewed map and the locked scenario capstone without a draft warning', async () => {
     render(<App />);
     expect(await screen.findByRole('heading', { name: 'ClickHouse® database' })).toBeInTheDocument();
     expect(screen.getByText(/1 new concept ready/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: "Start today's session" })).toBeEnabled();
-    expect(screen.getByText(/not reviewed yet/)).toBeInTheDocument();
+    expect(screen.queryByText(/not reviewed yet/)).not.toBeInTheDocument();
     for (const name of ['Database Fundamentals', 'Data Storage and Lifecycle', 'Distributed Architecture', 'Performance and Troubleshooting', 'Operations and Reliability', 'Practical Scenarios']) {
       expect(screen.getByRole('heading', { name })).toBeInTheDocument();
     }
     expect(screen.getAllByText('Unlocks once every concept above is in review').length).toBeGreaterThan(0);
     expect(screen.queryByText('Questions coming soon')).not.toBeInTheDocument(); // all 31 concepts have content
     expect(screen.getByText(/31 of 31 concepts have questions/)).toBeInTheDocument();
+  });
+
+  test('the map warns when a course preview includes draft questions', async () => {
+    const dashboard = await api.dashboard('clickhouse');
+    const map = vi.spyOn(api, 'dashboard').mockResolvedValueOnce({
+      ...dashboard, summary: { ...dashboard.summary, draftQuestionCount: 2 },
+    });
+    try {
+      render(<App />);
+      expect(await screen.findByText(/2 questions here are drafts/)).toBeVisible();
+    } finally {
+      map.mockRestore();
+    }
   });
 
   test('a full session step: learn, answer, feedback, schedule, next concept', async () => {
@@ -90,6 +103,7 @@ describe('the app against a real server', () => {
     expect(screen.getByRole('link', { name: /get-started\/about\/intro/ })).toHaveAttribute('href', expect.stringContaining('clickhouse.com/docs'));
     await user.click(screen.getByRole('button', { name: 'Start the question' }));
     const radios = await screen.findAllByRole('radio');
+    expect(screen.queryByText(/not reviewed yet/)).not.toBeInTheDocument();
     expect(radios.length).toBe(5); // four options plus "I don't know"
     expect(screen.getByRole('button', { name: 'Check answer' })).toBeDisabled();
     await user.click(screen.getByRole('radio', { name: 'Column-oriented storage for analytical workloads' }));

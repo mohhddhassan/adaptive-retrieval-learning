@@ -74,6 +74,8 @@ describe('the bundled ClickHouse course', () => {
     expect(questions).toHaveLength(26);
     expect(questions.flatMap((q) => q.keyPoints ?? [])).toHaveLength(44);
     expect(points('integrations.q4').join(' ')).not.toContain('S3Queue');
+    expect(points('integrations.q4').join(' ')).toContain('retry a partial load');
+    expect(points('integrations.q5').join(' ')).toContain('missed refreshes');
     expect(points('integrations.q5').join(' ')).not.toMatch(/INSERT/i);
     expect(points('integrations.q5').join(' ')).toContain('15 minutes');
     expect(points('mergetree.merges.q6').join(' ')).toContain('system.merges');
@@ -107,7 +109,7 @@ describe('the bundled ClickHouse course', () => {
       'clickhouse.distributed-writes.q3': 'The other replica fetches the replicated part.',
       'clickhouse.distributed-reads.q1': 'In the target tables on the shards',
       'clickhouse.distributed-reads.q2': 'WHERE customer_id = 42',
-      'clickhouse.distributed-reads.q3': "Read all replicas' logs and filter to finished initial queries.",
+      'clickhouse.distributed-reads.q3': "Read all replicas' logs and rank the dashboard user's successful initial queries.",
     });
     for (const q of mcqs) {
       const choices = q.options!;
@@ -193,7 +195,7 @@ describe('the bundled ClickHouse course', () => {
       'clickhouse.access-control.q3': 'WITH GRANT OPTION for that SELECT',
       'clickhouse.backup.q1': "base_backup = Disk('archive', 'weekly.zip')",
       'clickhouse.backup.q2': 'Restore Tuesday with Sunday still accessible',
-      'clickhouse.backup.q3': 'The backups.allowed_disk entries',
+      'clickhouse.backup.q3': "The service account's write access to the destination path",
       'clickhouse.deployment.q1': 'In a separate file under config.d/',
       'clickhouse.deployment.q2': 'Test intermediate releases with shorter version gaps',
       'clickhouse.deployment.q3': 'Keep Keeper stable and schedule it separately',
@@ -228,8 +230,31 @@ describe('the bundled ClickHouse course', () => {
     expect(points('scenario.too-many-parts.q2')).toContain('wait_for_async_insert = 1');
     expect(points('scenario.cluster-design.q3')).toContain('system.distribution_queue');
     expect(points('scenario.readonly-replica.q2')).toContain('is_session_expired');
+    expect(points('scenario.readonly-replica.q3')).toContain('zookeeper_path');
+    expect(points('scenario.access-control.q3')).toContain('user_name');
+    expect(points('scenario.access-control.q3')).toContain('100 SELECT');
     expect(points('scenario.disaster-recovery.q2')).toContain('30 minutes');
+    expect(points('scenario.disaster-recovery.q2')).toContain('two hours');
+    expect(points('scenario.upgrade.q3')).toContain('system.replication_queue');
     expect(points('scenario.upgrade.q3')).toContain('Pause');
+  });
+
+  test('dashboard diagnosis identifies client traffic separately from initial queries', () => {
+    const reads = core.find((c) => c.id === 'clickhouse.distributed-reads')!;
+    const question = reads.questions.find((q) => q.id === 'clickhouse.distributed-reads.q3')!;
+    expect(question.prompt).toContain('dedicated ClickHouse user');
+    for (const text of [reads.learn!.summary, question.explanation!]) {
+      expect(text).toContain('is_initial_query = 1');
+      expect(text).toContain('QueryFinish');
+      expect(text).toMatch(/internal work/i);
+    }
+  });
+
+  test('backup diagnosis assumes the disk is approved and checks filesystem access', () => {
+    const backup = core.flatMap((c) => c.questions).find((q) => q.id === 'clickhouse.backup.q3')!;
+    expect(backup.prompt).toContain('backups.allowed_disk');
+    expect(backup.prompt).toContain('filesystem permission');
+    expect(backup.options![backup.answer!]).toContain('write access');
   });
 
   test('every core concept has a learn step with a source, and at least 3 questions', () => {
@@ -301,9 +326,12 @@ describe('the bundled ClickHouse course', () => {
     for (const n of counts) expect(n).toBeGreaterThan(0);
   });
 
-  test('all content is still flagged as draft until a human reviews it', () => {
-    const reviewed = course.concepts.flatMap((c) => c.questions).filter((q) => q.reviewed);
-    expect(reviewed.length).toBe(0);
+  test('all bundled questions and lessons carry an explicit review decision', () => {
+    const questions = course.concepts.flatMap((c) => c.questions);
+    expect(questions.filter((q) => !q.reviewed).map((q) => q.id)).toEqual([]);
+    expect(core).toHaveLength(21);
+    expect(core.filter((c) => c.learn?.reviewed !== true).map((c) => c.id)).toEqual([]);
+    expect(scenario.filter((c) => c.learn !== null)).toHaveLength(0);
   });
 });
 

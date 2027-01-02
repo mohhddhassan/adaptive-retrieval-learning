@@ -45,7 +45,9 @@ The first graded answer on a new concept counts once, including during manual st
 
 ## Courses
 
-The ClickHouse course covers database fundamentals, storage, distributed architecture, performance and operations. A sixth section puts those skills to work in practical scenarios. The 21 lessons, 10 scenarios and 135 questions are drafts with source links.
+The ClickHouse course covers database fundamentals, storage, distributed architecture, performance and operations. A sixth section puts those skills to work in practical scenarios. The course includes 21 reviewed lessons and 135 reviewed questions across 31 concepts, including 10 practical scenarios.
+
+The [validation guide](validation/clickhouse/README.md) maps 132 questions and all 21 lessons to 52 experiments. Three questions rely on documentation alone. Each item links to its sources.
 
 Courses are defined in YAML, separate from the scheduling and grading code. To adapt ARL to another subject, see the [course format](ARCHITECTURE.md#course-format) and [example lesson](courses/clickhouse/content/clickhouse.introduction.yaml). The interface currently opens the first course by title.
 
@@ -58,7 +60,7 @@ ARL is designed for one local learner and has no sign-in. Keep it on a trusted n
 | `PORT` | `39781` | Built web app and API, also the API during development |
 | `DEV_WEB_PORT` | `39780` | Vite development server only |
 | `DAILY_NEW_CAP` | `3` | Default daily limit until you save a preference |
-| `ALLOW_UNREVIEWED` | `true` | Keep enabled to use the bundled draft questions |
+| `ALLOW_UNREVIEWED` | `false` | Set to `true` to preview draft questions |
 | `LLM_PROVIDER` | `none` | Self-grade or choose `openai`, `gemini` or `ollama` |
 | `DB_PATH` | `data/learning.db` | SQLite database location |
 
@@ -78,7 +80,7 @@ Run `bun run dev:server` and `bun run dev:web` in separate terminals, then open 
 | `bun run typecheck` | Check both TypeScript projects |
 | `bun run review` | List course material awaiting review |
 
-On pushes and pull requests to `main`, [GitHub Actions](.github/workflows/ci.yml) checks types, runs both test suites, builds the web app and verifies the API and home page.
+On pushes and pull requests to `main`, [GitHub Actions](.github/workflows/ci.yml) checks types, runs both test suites, builds the web app and verifies the API and home page. It also checks the [curriculum validation plan](validation/clickhouse/README.md) and evidence tools offline. Live database experiments are optional.
 
 See [Architecture](ARCHITECTURE.md) for the scheduler, data model and content review process.
 

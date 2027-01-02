@@ -10,7 +10,7 @@ export async function setup() {
     cwd: path.resolve(__dirname, '../../server'),
     env: {
       ...process.env, NODE_ENV: 'test', PORT: '0', DB_PATH: path.join(dir, 'ui.db'),
-      ALLOW_UNREVIEWED: 'true', LLM_PROVIDER: 'none', DAILY_NEW_CAP: '3',
+      ALLOW_UNREVIEWED: 'false', LLM_PROVIDER: 'none', DAILY_NEW_CAP: '3',
     },
     stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
   });

@@ -1,10 +1,9 @@
-# DRAFT scenario: grounded in the docs pages named in each source_url, not yet reviewed.
 concept: clickhouse.scenario.disk-pressure
 questions:
   - id: q1
     type: mcq
     difficulty: 3
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/concepts/core-concepts/merges
     prompt: >-
       During a large merge, disk use rises and later falls. What explains the temporary increase
@@ -21,7 +20,7 @@ questions:
   - id: q2
     type: application
     difficulty: 4
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/system-tables/storage_policies
     prompt: >-
       A hot volume reports free space but inserts intermittently fail with NOT_ENOUGH_SPACE. How
@@ -42,7 +41,7 @@ questions:
   - id: q3
     type: application
     difficulty: 5
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/system-tables/storage_policies
     prompt: >-
       A backfill consists entirely of rows older than the move TTL. New parts appear directly on

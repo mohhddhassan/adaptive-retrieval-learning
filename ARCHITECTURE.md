@@ -74,7 +74,7 @@ ARL uses `data/learning.db` for the new curriculum. The previous default path `d
 
 ## Reviewing a concept
 
-Run `bun run review` to validate the content files and see outstanding drafts. The local report and CI summary count multiple-choice questions where the correct answer is longer than every alternative. This is a review prompt. It does not block CI or change a score.
+Run `bun run review` to validate the content files and see outstanding drafts. The report shows reviewed and total counts for questions and lessons separately. The local report and CI summary count multiple-choice questions where the correct answer is longer than every alternative. This is a review prompt. It does not block CI or change a score.
 
 Inspect a concept and compare its lesson, choices, explanations and grading criteria with the linked sources. Validation checks URL syntax. Reviewers still need to confirm that each source supports the claim.
 
@@ -82,7 +82,7 @@ Inspect a concept and compare its lesson, choices, explanations and grading crit
 bun run review show clickhouse.introduction
 ```
 
-After checking the entire file, run `bun run review mark clickhouse.introduction`. This updates every review flag in that file. Restart the server to reload the course. Setting `ALLOW_UNREVIEWED=false` excludes draft questions. Check the lesson before marking any of its questions as reviewed, since the question filter does not independently hide the lesson.
+When revising content, reset the affected review flags to false and revisit the source and experiment links. After checking the entire file, run `bun run review mark clickhouse.introduction`. This updates every review flag in that file. Restart the server to reload the course. Setting `ALLOW_UNREVIEWED=false` excludes draft questions. Check the lesson before marking any of its questions as reviewed, since the question filter does not independently hide the lesson.
 
 Keep the source links with each lesson and question. Record the creator, original work, license and changes for any adapted material in [Attributions](ATTRIBUTIONS.md). See the [course license](courses/clickhouse/LICENSE.md) for the bundled material.
 

@@ -1,4 +1,3 @@
-# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
 concept: clickhouse.access-control
 learn:
   source_urls:
@@ -8,7 +7,7 @@ learn:
     - https://clickhouse.com/docs/reference/statements/create/settings-profile
     - https://clickhouse.com/docs/reference/statements/create/row-policy
     - https://clickhouse.com/docs/reference/statements/show
-  reviewed: false
+  reviewed: true
   summary: |
     Three analysts need to read sales.orders. Give each a named account, grant SELECT on that
     table to a reporting role and assign the role to the analysts. Verify that the role is
@@ -37,7 +36,7 @@ questions:
   - id: q1
     type: mcq
     difficulty: 1
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/concepts/features/security/access-rights
     prompt: >-
       Several analysts need the same table privileges. What should an administrator grant to each
@@ -54,7 +53,7 @@ questions:
   - id: q2
     type: mcq
     difficulty: 2
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/statements/create/quota
     prompt: >-
       Each analyst may issue at most 100 SELECT queries per hour. Which control enforces that
@@ -71,7 +70,7 @@ questions:
   - id: q3
     type: mcq
     difficulty: 2
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/statements/grant
     prompt: >-
       A user can SELECT from sales.orders but cannot grant that same privilege to a colleague.
@@ -88,7 +87,7 @@ questions:
   - id: q4
     type: free_text
     difficulty: 3
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/concepts/features/security/access-rights
     prompt: >-
       An analytics team needs access to two tables, a memory ceiling per query and a daily query
@@ -103,7 +102,7 @@ questions:
   - id: q5
     type: application
     difficulty: 4
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/concepts/features/security/access-rights
     prompt: >-
       A regional analyst should read only East rows in sales.orders. How would you enforce the
