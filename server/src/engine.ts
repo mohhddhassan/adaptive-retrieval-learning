@@ -357,14 +357,17 @@ export class Engine {
     return q;
   }
 
-  private recordAttempt(userId: string, q: QuestionRow, body: AnswerBody, g: GradeResult, now: number, context: string, prev: ConceptState | null | undefined) {
+  private recordAttempt(userId: string, q: QuestionRow, body: AnswerBody, g: GradeResult, now: number, context: 'session' | 'placement',
+    prev: ConceptState | null, placement?: { id: number; step: 'probe' | 'confirmation' }) {
     const answer = q.type === 'mcq' ? (body.choice === null || body.choice === undefined ? null : String(body.choice)) : String(body.text ?? '');
     const res = this.db
       .query(
-        `INSERT INTO attempts (user_id, question_id, concept_id, at, answer, score, graded_by, response_ms, context, prev_state)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO attempts (user_id, question_id, concept_id, at, answer, score, graded_by, response_ms, context, prev_state,
+           placement_run_id, placement_step)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(userId, q.id, q.concept_id, now, answer, g.score, g.gradedBy, body.responseMs ?? null, context, prev ? JSON.stringify(prev) : null);
+      .run(userId, q.id, q.concept_id, now, answer, g.score, g.gradedBy, body.responseMs ?? null, context, prev ? JSON.stringify(prev) : null,
+        placement?.id ?? null, placement?.step ?? null);
     return Number(res.lastInsertRowid);
   }
 
@@ -437,8 +440,9 @@ export class Engine {
     if (!this.db.query('SELECT 1 FROM courses WHERE id = ?').get(courseId)) throw new HttpError(404, 'Unknown course');
     if (level === 'beginner') {
       const r = this.db
-        .query('INSERT INTO placement_runs (user_id, course_id, started_at, finished_at, state, result) VALUES (?, ?, ?, ?, ?, ?)')
-        .run(userId, courseId, now, now, '{}', '[]');
+        .query(`INSERT INTO placement_runs (user_id, course_id, started_at, finished_at, state, result, mode, status, updated_at)
+                VALUES (?, ?, ?, ?, '{}', '[]', 'beginner', 'skipped', ?)`)
+        .run(userId, courseId, now, now, now);
       return { runId: Number(r.lastInsertRowid), done: true as const, result: [] };
     }
     const bySession = new Map<string, { id: string; title: string; concepts: string[] }>();
@@ -450,8 +454,10 @@ export class Engine {
     const state = initPlacement([...bySession.values()]);
     const pending = advance(state, this.picker());
     const r = this.db
-      .query('INSERT INTO placement_runs (user_id, course_id, started_at, finished_at, state, result) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(userId, courseId, now, pending ? null : now, JSON.stringify(state), pending ? null : '[]');
+      .query(`INSERT INTO placement_runs (user_id, course_id, started_at, finished_at, state, result, status, updated_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(userId, courseId, now, pending ? null : now, JSON.stringify(state), pending ? null : '[]',
+        pending ? 'in_progress' : 'completed', now);
     const runId = Number(r.lastInsertRowid);
     if (!pending) return { runId, done: true as const, result: [] };
     return { runId, done: false as const, answered: 0, question: this.publicQuestion(this.questionRow(pending.questionId)) };
@@ -463,7 +469,8 @@ export class Engine {
 
   async placementAnswer(userId: string, body: AnswerBody & { runId?: number }) {
     const run = this.db
-      .query('SELECT * FROM placement_runs WHERE id = ? AND user_id = ? AND finished_at IS NULL')
+      .query(`SELECT * FROM placement_runs WHERE id = ? AND user_id = ? AND finished_at IS NULL
+              AND assessment_version = 1 AND status = 'in_progress'`)
       .get(body.runId ?? -1, userId) as { id: number; course_id: string; state: string } | null;
     if (!run) throw new HttpError(404, 'No active entrance test with that id');
     const state: PState = JSON.parse(run.state);
@@ -474,24 +481,35 @@ export class Engine {
       return this.selfGradeResponse(outcome, gradable(q).keyPoints ?? [], q.source_url);
     }
     const now = this.clock();
-    this.recordAttempt(userId, q, body, outcome, now, 'placement', undefined);
+    const step = state.pending.kind === 'probe' ? 'probe' : 'confirmation';
     record(state, outcome.score);
     const pending = advance(state, this.picker());
-    if (pending) {
-      this.db.query('UPDATE placement_runs SET state = ? WHERE id = ?').run(JSON.stringify(state), run.id);
-      return { done: false as const, answered: state.asked.length - 1, question: this.publicQuestion(this.questionRow(pending.questionId)) };
-    }
-    // finished: credit concepts the learner does not already have progress on
-    const res = results(state);
-    const states = this.statesMap(userId);
-    const info = new Map((this.db.query('SELECT * FROM concepts WHERE course_id = ?').all(run.course_id) as ConceptRow[]).map((c) => [c.id, c]));
-    const tx = this.db.transaction(() => {
-      for (const r of res) {
-        if (r.level !== 'unknown' && !states.has(r.conceptId)) this.saveState(userId, r.conceptId, fromPlacement(r.level, now), now, 'placement');
+    const res = pending ? null : results(state);
+
+    // Grading may have awaited an external provider. Advance only if the saved
+    // question is still current, and commit the answer and any credits together.
+    this.db.transaction(() => {
+      const changed = this.db.query(`UPDATE placement_runs
+        SET state = ?, finished_at = ?, result = ?, status = ?, updated_at = ?
+        WHERE id = ? AND user_id = ? AND assessment_version = 1 AND status = 'in_progress' AND state = ?`)
+        .run(JSON.stringify(state), res ? now : null, res ? JSON.stringify(res) : null,
+          res ? 'completed' : 'in_progress', now, run.id, userId, run.state);
+      if (!changed.changes) throw new HttpError(409, 'This assessment has already advanced.');
+      this.recordAttempt(userId, q, body, outcome, now, 'placement', null, { id: run.id, step });
+      if (res) {
+        const states = this.statesMap(userId);
+        for (const r of res) {
+          if (r.level !== 'unknown' && !states.has(r.conceptId)) {
+            this.saveState(userId, r.conceptId, fromPlacement(r.level, now), now, 'placement');
+          }
+        }
       }
-      this.db.query('UPDATE placement_runs SET state = ?, finished_at = ?, result = ? WHERE id = ?').run(JSON.stringify(state), now, JSON.stringify(res), run.id);
-    });
-    tx();
+    }).immediate();
+
+    if (!res) {
+      return { done: false as const, answered: state.asked.length - 1, question: this.publicQuestion(this.questionRow(pending!.questionId)) };
+    }
+    const info = new Map((this.db.query('SELECT * FROM concepts WHERE course_id = ?').all(run.course_id) as ConceptRow[]).map((c) => [c.id, c]));
     return {
       done: true as const,
       result: res.map((r) => ({ ...r, title: info.get(r.conceptId)?.title ?? r.conceptId, sessionTitle: info.get(r.conceptId)?.session_title ?? '' })),

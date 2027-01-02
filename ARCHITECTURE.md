@@ -74,6 +74,22 @@ For example, the local key `q1` always identifies `clickhouse.introduction.q1`, 
 
 ARL uses `data/learning.db` for the new curriculum. The previous default path `data/arl.db` redirects to the new path without copying, modifying or deleting the old database. A custom database with section-based ClickHouse IDs stops startup before content sync. Choose a new `DB_PATH` in `.env` and restart. Later restarts reuse the new file and retain its progress.
 
+## Database upgrades and recovery
+
+On startup ARL checks SQLite's `user_version`. Version 0 covers the unversioned release. Version 1 establishes the earlier catalogue and quota fields. Version 2 adds assessment storage. New databases start at the current version. Opening an unsupported newer version stops startup.
+
+Before upgrading an existing database, ARL holds a write reservation and uses a second connection to create a consistent snapshot with SQLite's `VACUUM INTO`. The snapshot includes committed changes in the write-ahead log. The server checks integrity and foreign keys before publishing the file. A backup failure stops the upgrade. Schema changes, backfills and version changes share one transaction. A failed migration rolls back and leaves its verified snapshot available.
+
+The default destination is `data/backups/`. A custom `DB_PATH` uses a sibling `backups/` directory. Keep enough free space for the snapshot and migration. Use a local filesystem that supports hard links, with a writable, private backup directory. The server logs the backup path and keeps three snapshots per database after a successful upgrade. Ordinary restarts and fresh databases skip backups. These snapshots contain learner data. Keep them private and maintain a separate copy for disk failure.
+
+To recover, stop the server, keep the original database and its WAL files together, and copy a verified backup to a **new, unused** database filename. Set `DB_PATH` to that copy. Start the compatible app version and check progress. Opening the copy in a newer version will attempt its upgrade again.
+
+### Assessment history
+
+The database version and the assessment algorithm version are independent. The current entrance test still writes version 1 section estimates. Earlier JSON in `placement_runs` is retained. Older answers keep null run and step fields. New placement answers record their run and step in the same transaction as the saved question or final credits.
+
+Version 2 assessments can store one initial result per run and concept in `placement_results`. An unassessed concept has no result. A later follow-up can resolve a familiar concept without rewriting its initial level. Run references use foreign keys. Course and question relationships are checked at insertion because catalogue synchronisation replaces rows. The assessment UI and scoring remain unchanged.
+
 ## Reviewing a concept
 
 Run `bun run review` to validate the content files and see outstanding drafts. The report shows reviewed and total counts for questions and lessons separately. The local report and CI summary count multiple-choice questions where the correct answer is longer than every alternative. This is a review prompt. It does not block CI or change a score.

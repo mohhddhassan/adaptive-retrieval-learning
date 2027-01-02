@@ -67,6 +67,8 @@ ARL is designed for one local learner and has no sign-in. By default only this c
 
 Leave `HOST` unset or blank for local use. To share on a trusted network, set it to a local interface IP or use `0.0.0.0` for all IPv4 interfaces. Open the built app using the computer's LAN address and `PORT`. Anyone who can connect can change your progress and use the configured grader.
 
+Before a database upgrade, ARL saves a checked copy in a `backups/` directory beside the database. It keeps the latest three copies per database. [Backup and recovery](ARCHITECTURE.md#database-upgrades-and-recovery)
+
 Upgrading from the original course? ARL starts fresh in `data/learning.db` and leaves `data/arl.db` untouched. Update `DB_PATH` in your local `.env` to match. If you used a custom path, choose a new file.
 
 If you enable an AI grader, it receives the question, grading criteria and your written answer. You can self-grade if the provider fails.

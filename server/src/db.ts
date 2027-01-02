@@ -1,6 +1,8 @@
 import { Database } from 'bun:sqlite';
 import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
+import { addAssessmentStorage } from './assessmentSchema';
+import { backupBeforeUpgrade, checkIntegrity, rotateBackups } from './backup';
 
 const INTRODUCTION_COLUMN = `introduced_via TEXT NOT NULL DEFAULT 'legacy'
   CHECK (introduced_via IN ('session', 'placement', 'legacy'))`;
@@ -113,24 +115,68 @@ export function studyDbPath(root: string, configured: string): string {
 export function openDb(file: string): Database {
   if (file !== ':memory:') mkdirSync(path.dirname(file), { recursive: true });
   const db = new Database(file, { create: true });
-  db.exec('PRAGMA journal_mode = WAL;');
-  db.exec(SCHEMA);
-  migrate(db);
-  return db;
+  try {
+    db.exec('PRAGMA foreign_keys = ON');
+    migrate(db, file);
+    db.exec('PRAGMA journal_mode = WAL');
+    return db;
+  } catch (error) {
+    db.close();
+    throw error;
+  }
 }
 
-/** Run each schema change together with its data migration, once per database. */
-function migrate(db: Database): void {
-  db.transaction(() => {
-    const concepts = db.query('PRAGMA table_info(concepts)').all() as { name: string }[];
-    if (!concepts.some((c) => c.name === 'gate')) db.exec("ALTER TABLE concepts ADD COLUMN gate TEXT NOT NULL DEFAULT 'none'");
+const SCHEMA_VERSION = 2;
 
-    const columns = db.query('PRAGMA table_info(concept_state)').all() as { name: string }[];
-    if (columns.some((c) => c.name === 'introduced_via')) return;
+function migrate(db: Database, file: string) {
+  const backup = db.transaction(() => {
+    const { user_version: version } = db.query('PRAGMA user_version').get() as { user_version: number };
+    if (version < 0 || version > SCHEMA_VERSION) {
+      throw new Error(`Unsupported database version ${version}. Expected 0 to ${SCHEMA_VERSION}.`);
+    }
+    if (version === SCHEMA_VERSION) return;
 
-    db.exec(`ALTER TABLE concept_state ADD COLUMN ${INTRODUCTION_COLUMN}`);
-    backfillIntroductions(db);
+    const existing = db.query("SELECT 1 FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' LIMIT 1").get();
+    if (existing && !db.query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='concepts'").get()) {
+      throw new Error('Unrecognised database. Check DB_PATH before starting ARL.');
+    }
+    let snapshot: string | undefined;
+    if (existing && file !== ':memory:') {
+      try {
+        snapshot = backupBeforeUpgrade(file, SCHEMA_VERSION);
+      } catch (error) {
+        throw new Error(`Could not back up ${file}. Upgrade cancelled.`, { cause: error });
+      }
+      console.log(`[arl] Pre-upgrade backup: ${snapshot}`);
+    }
+    if (version === 0) {
+      db.exec(SCHEMA);
+      const concepts = db.query('PRAGMA table_info(concepts)').all() as { name: string }[];
+      if (!concepts.some(c => c.name === 'gate')) {
+        db.exec("ALTER TABLE concepts ADD COLUMN gate TEXT NOT NULL DEFAULT 'none'");
+      }
+      const columns = db.query('PRAGMA table_info(concept_state)').all() as { name: string }[];
+      if (!columns.some(c => c.name === 'introduced_via')) {
+        db.exec(`ALTER TABLE concept_state ADD COLUMN ${INTRODUCTION_COLUMN}`);
+        backfillIntroductions(db);
+      }
+      db.exec('PRAGMA user_version = 1');
+    }
+    if (version < 2) {
+      addAssessmentStorage(db);
+      db.exec('PRAGMA user_version = 2');
+    }
+    checkIntegrity(db);
+    return snapshot;
   }).immediate();
+
+  if (backup) {
+    try {
+      rotateBackups(file, backup);
+    } catch (error) {
+      console.warn('[arl] Upgrade succeeded but older backups could not be rotated.', error);
+    }
+  }
 }
 
 /**

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { Database } from 'bun:sqlite';
+import { Database } from 'bun:sqlite';
 import { flattenCurriculum, loadCourses, syncContent } from '../src/content';
 import { openDb } from '../src/db';
 import { Engine, HttpError } from '../src/engine';
@@ -343,7 +343,8 @@ describe('database migration', () => {
   test('backfills only unambiguous introductions and preserves history across restarts', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'arl-quota-'));
     const file = path.join(dir, 'progress.db');
-    let disk = openDb(file);
+    let disk = new Database(file, { create: true });
+    disk.exec(readFileSync(path.join(import.meta.dir, 'fixtures/alpha.sql'), 'utf8'));
     try {
       // Recreate the previous schema and seed records from the same millisecond.
       disk.exec('ALTER TABLE concept_state DROP COLUMN introduced_via');
@@ -376,8 +377,8 @@ describe('database migration', () => {
         disk.close();
         disk = openDb(file);
         expect(states()).toEqual(expected);
-        expect(disk.query('SELECT * FROM attempts ORDER BY id').all()).toEqual(attempts);
-        expect(disk.query('SELECT * FROM placement_runs ORDER BY id').all()).toEqual(runs);
+        expect(disk.query('SELECT * FROM attempts ORDER BY id').all()).toMatchObject(attempts);
+        expect(disk.query('SELECT * FROM placement_runs ORDER BY id').all()).toMatchObject(runs);
         expect(() => disk.exec("UPDATE concept_state SET introduced_via = 'other'")).toThrow();
       }
     } finally {
@@ -387,16 +388,20 @@ describe('database migration', () => {
   });
 
   test('a database created before the gate column existed is upgraded in place', () => {
-    const old = new (require('bun:sqlite').Database)(':memory:');
-    old.exec("CREATE TABLE concepts (id TEXT PRIMARY KEY, course_id TEXT NOT NULL, session_id TEXT NOT NULL, session_title TEXT NOT NULL, topic_title TEXT NOT NULL, title TEXT NOT NULL, position INTEGER NOT NULL, learn_summary TEXT, learn_source_urls TEXT, learn_reviewed INTEGER NOT NULL DEFAULT 0)");
-    const path = require('node:path').join(require('node:os').tmpdir(), `arl-mig-${Date.now()}.db`);
-    const legacy = new (require('bun:sqlite').Database)(path, { create: true });
+    const dir = mkdtempSync(path.join(tmpdir(), 'arl-gate-'));
+    const file = path.join(dir, 'learning.db');
+    const legacy = new Database(file, { create: true });
     legacy.exec("CREATE TABLE concepts (id TEXT PRIMARY KEY, course_id TEXT NOT NULL, session_id TEXT NOT NULL, session_title TEXT NOT NULL, topic_title TEXT NOT NULL, title TEXT NOT NULL, position INTEGER NOT NULL, learn_summary TEXT, learn_source_urls TEXT, learn_reviewed INTEGER NOT NULL DEFAULT 0)");
     legacy.close();
-    const migrated = openDb(path);
-    const cols = (migrated.query('PRAGMA table_info(concepts)').all() as { name: string }[]).map((c) => c.name);
-    expect(cols).toContain('gate');
-    syncContent(migrated, loadCourses(coursesDir)); // and content syncs into it without errors
-    expect((migrated.query('SELECT COUNT(*) AS n FROM concepts').get() as { n: number }).n).toBe(31);
+    const migrated = openDb(file);
+    try {
+      const cols = (migrated.query('PRAGMA table_info(concepts)').all() as { name: string }[]).map(c => c.name);
+      expect(cols).toContain('gate');
+      syncContent(migrated, loadCourses(coursesDir));
+      expect((migrated.query('SELECT COUNT(*) AS n FROM concepts').get() as { n: number }).n).toBe(31);
+    } finally {
+      migrated.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
