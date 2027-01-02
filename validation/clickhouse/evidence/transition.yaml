@@ -1,0 +1,188 @@
+from_version: 1
+to_version: 2
+v1_sha256: 91f3fdf34b410feda4c1e9ecabb8c22998f62ef32357d8eb90eea3d3b7ffed55
+project_to_input_sha256:
+  385fee4abc7e60b6c1705e9c29b8225c6556751812273b1da053218f66259283: 43fa738a9ace03c652e890e27dd684c4028c8e61960e584086ed0f5522039a64
+  d883c98c4903c7e676f409493f05c3abfe5c5113b2c071bfbb4b92e634726954: e77e37358f20645c108af97b2fcd6cae86dee1e408c59c483dec44542a3bac69
+  25a13661255ba8f4b5dcd632a3d9942e0750593e3aa65bd30003305d3350956b: 8b92d6092b99bcf75552ee5a8f0a046fd016ab25bb9d5cc258b80b3dbfb743dc
+  baa35e95cfe7d64f48f501c7f1363591e9110e89e0239dc87003d55f7aca165b: ff21990c6c931a4c8c9a82ffa7b23c0a70761feb2746940efc9d1bd4c108cd39
+  3bad9c878a43c569a3d49d838562d51b72119ac535207d6d88435c421ecfa6e6: 7b5fe7046b531a8347c1ac511acc1831077f791ff1e24787d7748361c0adf128
+  f7cc50554d3526b6b8c7cfb210383220426aeeb56146e390ecf4b7c8656d9c23: e2386d209593424811f6899594e9d741c88cdfe706497a5a9e4e3d274613a1e3
+content:
+  clickhouse.integrations.q4:
+    reason: Copy totals observed. Checkpoint strategy requires review.
+    sha256: 1a6339f7c341f90a5f3baa37cf64883e4b4f2eba3751045660fc07219b04231f
+  clickhouse.integrations.q5:
+    reason: Remote reads observed. Refresh schedule remains a design exercise.
+    sha256: 0dcf64fb5983fef6462db54046ac6c3946ec6a460fade359bea0d46cf6775be1
+  clickhouse.replication.lesson:
+    reason: Session loss observed. Verify cold startup separately.
+    sha256: 27760416f17319f11bb6891a5ab1bda07ab3158e3a2215ea77ded33d996ecebd
+  clickhouse.distributed-ddl.q3:
+    reason: Late DDL completion applies while the task remains queued.
+    sha256: 29ec2356931f03684c7cd966aebf8bc87f76768d0c3c5e8d4614301c541cb9d7
+  clickhouse.distributed-reads.q3:
+    reason: Cross-host attribution observed. Review the dashboard filter.
+    sha256: ae98e6c0577239a2ed1fd28f95a55b5c54b2190a6a6a438fd87cc88bcf0686f9
+  clickhouse.distributed-reads.lesson:
+    reason: Trace identifiers observed. Check the client selection separately.
+    sha256: c5eba175a42d1fb0e619d9cdd751570e544be64d15cfe9c0e7756066de31d295
+  clickhouse.query-parallelism.q2:
+    reason: Thread caps compared on a small lookup workload only.
+    sha256: 54a4c98c90356007f8e3b7b004ad28ae997aee655c600c15322869a72d698d34
+  clickhouse.backup.q3:
+    reason: Require a denied write on the approved archive and a successful retry.
+    sha256: ee380933f9b7d413553cf431962b78dfc61cc37afcc63ca3b9e379f1c509448c
+  clickhouse.scenario.readonly-replica.q3:
+    reason: Preserved path observed. Changed path remains conditional.
+    sha256: 0e122a8979c588b5e217027f84c8de31998ce6729fd432eb448797c5acce8e53
+  clickhouse.scenario.access-control.q3:
+    reason: Independent counters observed with a smaller allowance.
+    sha256: bb535cb45f94c55881b4c9e8c4bda990ed3e65b7949e1107028ee30011e65cf4
+  clickhouse.scenario.disaster-recovery.q2:
+    reason: Restore point verified. Measure full service recovery separately.
+    sha256: 9131b8c60f1ea029fe6deb1fe37ec8aabc6dcd55f1386ffe726f32eb272a29c2
+  clickhouse.scenario.upgrade.q3:
+    reason: Refresh standard transfer interruption. Checksum warnings remain documentary.
+    sha256: 50750a534444d92d2d71ca40c460dc6693a1564632299907bf571fdac6f27416
+links:
+  clickhouse.first-queries.q3:
+    add:
+    - batching
+  clickhouse.first-queries.lesson:
+    add: []
+    supplementary:
+    - batching
+    - config
+  clickhouse.mergetree.storage.q4:
+    add:
+    - ordering
+    - pruning
+  clickhouse.integrations.lesson:
+    add: []
+    supplementary:
+    - kafka
+    supporting_sources:
+    - https://clickhouse.com/docs/reference/engines/table-engines/integrations/kafka
+    - https://clickhouse.com/docs/reference/engines/table-engines/integrations/rabbitmq
+  clickhouse.mergetree.merges.q3:
+    add:
+    - policy
+  clickhouse.mutations.q1:
+    add:
+    - delete
+  clickhouse.mutations.q4:
+    add: []
+    supplementary:
+    - replacement
+    supporting_sources:
+    - https://clickhouse.com/docs/reference/statements/update
+  clickhouse.storage-policies.q4:
+    add:
+    - space
+    - tiering
+  clickhouse.storage-policies.lesson:
+    add:
+    - tiering
+  clickhouse.keeper.q1:
+    add: []
+    supplementary:
+    - transfer
+  clickhouse.keeper.lesson:
+    add: []
+    supplementary:
+    - transfer
+    - ddl
+  clickhouse.replication.q1:
+    add:
+    - ddl
+  clickhouse.distributed-ddl.q4:
+    add: []
+    supplementary:
+    - rename
+  clickhouse.distributed-ddl.q5:
+    add:
+    - replicas
+  clickhouse.distributed-ddl.lesson:
+    add: []
+    supplementary:
+    - rename
+  clickhouse.distributed-writes.q1:
+    add:
+    - replicas
+  clickhouse.distributed-writes.q5:
+    add:
+    - transfer
+    - routing
+  clickhouse.query-diagnostics.q5:
+    add:
+    - logs
+  clickhouse.query-parallelism.q5:
+    add:
+    - logs
+    supplementary:
+    - merges
+  clickhouse.memory-management.q5:
+    add:
+    - limits
+  clickhouse.disk-usage.q4:
+    add:
+    - space
+  clickhouse.disk-usage.q5:
+    add:
+    - space
+    supporting_sources:
+    - https://clickhouse.com/docs/integrations/connectors/data-ingestion/AWS/integrating-s3-with-clickhouse
+  clickhouse.access-control.q4:
+    add:
+    - roles
+  clickhouse.access-control.q5:
+    add:
+    - quotas
+  clickhouse.backup.q5:
+    add:
+    - backup
+  clickhouse.deployment.q5:
+    add:
+    - rolling
+  clickhouse.scenario.data-loading.q2:
+    add: []
+    supporting_sources:
+    - https://clickhouse.com/docs/reference/engines/table-engines/integrations/kafka
+  clickhouse.scenario.too-many-parts.q3:
+    add:
+    - merges
+  clickhouse.scenario.slow-dashboard.q2:
+    add:
+    - pruning
+    - logs
+  clickhouse.scenario.memory-limit.q1:
+    add:
+    - spill
+    supplementary:
+    - limits
+  clickhouse.scenario.memory-limit.q2:
+    add:
+    - limits
+    - processes
+  clickhouse.scenario.disk-pressure.q1:
+    add:
+    - policy
+  clickhouse.scenario.readonly-replica.q2:
+    add:
+    - quorum
+    - writes
+  clickhouse.scenario.access-control.q2:
+    add:
+    - roles
+  clickhouse.scenario.disaster-recovery.q3:
+    add:
+    - restore
+    supporting_sources:
+    - https://clickhouse.com/docs/concepts/features/backup-restore/s3-endpoint
+scope_notes:
+  clickhouse.replication.q3: Verify cold startup separately from live session loss.
+  clickhouse.distributed-writes.q4: Internal replication was enabled in both delivery modes.
+  clickhouse.monitoring.q4: The counter reset was observed. The historical spike is hypothetical.
+  clickhouse.memory-management.q1: Per-server limits in a distributed query require the reference.
+  clickhouse.scenario.access-control.q1: Identity migration remains operational guidance.

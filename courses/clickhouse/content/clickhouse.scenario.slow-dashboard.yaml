@@ -1,10 +1,9 @@
-# DRAFT scenario: grounded in the docs pages named in each source_url, not yet reviewed.
 concept: clickhouse.scenario.slow-dashboard
 questions:
   - id: q1
     type: mcq
     difficulty: 3
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/statements/explain
     prompt: >-
       A MergeTree query filters on tenant_id. Which diagnostic shows how many granules remain
@@ -21,7 +20,7 @@ questions:
   - id: q2
     type: application
     difficulty: 4
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/guides/clickhouse/performance-and-monitoring/diagnose-slow-queries
     prompt: >-
       A dashboard grew from 50 million to 3 billion rows. Median latency is steady, but p95
@@ -42,7 +41,7 @@ questions:
   - id: q3
     type: application
     difficulty: 5
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/concepts/core-concepts/primary-indexes
     prompt: >-
       A table is ordered and indexed by (event_date, tenant_id). A tenant-only query keeps 9,800

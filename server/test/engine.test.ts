@@ -35,8 +35,34 @@ describe('content', () => {
     expect(flattenCurriculum(doc).map((c) => c.id)).toEqual(['demo.x', 'demo.u']);
   });
 
-  test('unreviewed content is hidden unless allowed', () => {
+  test('reviewed-only mode serves the course and preserves progress after a content reload', async () => {
     const strict = make(false);
+    const dash = strict.dashboard('clickhouse', 'u');
+    expect(dash.summary.playableCount).toBe(31);
+    expect(dash.summary.draftQuestionCount).toBe(0);
+    const item: any = strict.nextItem('clickhouse', 'u');
+    expect(item.learn.reviewed).toBe(true);
+    expect(item.question.reviewed).toBe(true);
+    await strict.answer('u', { questionId: item.question.id, choice: correctChoice(item.question.id) });
+    const prior = strict.dashboard('clickhouse', 'u');
+    const state = db.query('SELECT * FROM concept_state').all();
+    const attempts = db.query('SELECT * FROM attempts').all();
+    expect(state).toHaveLength(1);
+    expect(attempts).toHaveLength(1);
+    syncContent(db, loadCourses(coursesDir));
+    expect(db.query('SELECT * FROM concept_state').all()).toEqual(state);
+    expect(db.query('SELECT * FROM attempts').all()).toEqual(attempts);
+    expect(make(false).dashboard('clickhouse', 'u')).toEqual(prior);
+  });
+
+  test('draft filtering still applies to individual questions and entire draft concepts', async () => {
+    const strict = make(false);
+    const item: any = strict.nextItem('clickhouse', 'u');
+    db.query('UPDATE questions SET reviewed = 0 WHERE id = ?').run(item.question.id);
+    expect(engine.dashboard('clickhouse', 'u').summary.draftQuestionCount).toBe(1);
+    expect(strict.dashboard('clickhouse', 'u').sessions[0].concepts[0].questionCount).toBe(4);
+    await expect(strict.answer('u', { questionId: item.question.id, choice: 0 })).rejects.toThrow('Unknown question');
+    db.run('UPDATE questions SET reviewed = 0');
     expect(strict.dashboard('clickhouse', 'u').summary.playableCount).toBe(0);
     expect(engine.dashboard('clickhouse', 'u').summary.playableCount).toBe(31);
   });

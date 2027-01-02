@@ -1,11 +1,10 @@
-# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
 concept: clickhouse.query-diagnostics
 learn:
   source_urls:
     - https://clickhouse.com/docs/reference/system-tables/query_log
     - https://clickhouse.com/docs/guides/clickhouse/performance-and-monitoring/diagnose-slow-queries
     - https://clickhouse.com/docs/reference/statements/explain
-  reviewed: false
+  reviewed: true
   summary: |
     A daily report took four seconds yesterday and twenty today. First match the report to its
     requests using a dedicated user or known query IDs. Each server keeps its own
@@ -37,7 +36,7 @@ questions:
   - id: q1
     type: mcq
     difficulty: 1
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/system-tables/query_log
     prompt: >-
       You have isolated dashboard traffic in system.query_log. Which filter keeps successful
@@ -55,7 +54,7 @@ questions:
   - id: q2
     type: mcq
     difficulty: 2
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/system-tables/query_log
     prompt: >-
       Two reports differ only in their date literals and share a normalized_query_hash. What can
@@ -72,7 +71,7 @@ questions:
   - id: q3
     type: mcq
     difficulty: 2
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/statements/explain
     prompt: >-
       An EXPLAIN indexes = 1 step shows Granules: 12/1200. How many granules remain after that
@@ -89,7 +88,7 @@ questions:
   - id: q4
     type: free_text
     difficulty: 3
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/guides/clickhouse/performance-and-monitoring/diagnose-slow-queries
     prompt: >-
       A report took 4 seconds yesterday and 20 today. How would you establish a baseline, test a
@@ -110,7 +109,7 @@ questions:
   - id: q5
     type: application
     difficulty: 4
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/guides/clickhouse/performance-and-monitoring/diagnose-slow-queries
     prompt: >-
       Since Monday, dashboard p95 latency has tripled on a three-node cluster while the median is

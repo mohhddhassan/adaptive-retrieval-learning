@@ -41,8 +41,8 @@ class EvidenceTests(unittest.TestCase):
 
     def test_inventory(self):
         self.assertEqual((len(self.rows), len(self.owners)), (156, 52))
-        self.assertEqual(sum(len(r["experiments"]) for r in self.rows), 198)
-        self.assertEqual(sum(len(r["experiments"]) > 1 for r in self.rows), 25)
+        self.assertEqual(sum(len(r["experiments"]) for r in self.rows), 230)
+        self.assertEqual(sum(len(r["experiments"]) > 1 for r in self.rows), 50)
         self.assertEqual({r["id"] for r in self.rows if not r["experiments"]},
                          {"clickhouse.introduction.q1", "clickhouse.introduction.q4", "clickhouse.keeper.q2"})
 
@@ -53,7 +53,16 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(items["clickhouse.first-queries.lesson"]["remaining"], ["ports"])
         self.assertEqual(items["clickhouse.first-queries.lesson"]["evidence"], "partial")
         self.assertEqual(report["summary"]["with_pass"], 1)
-        self.assertEqual({r["status"] for r in report["items"]}, {"pending"})
+        self.assertEqual({r["status"] for r in report["items"]}, {"reviewed"})
+        self.assertEqual(report["summary"]["reviewed"], 156)
+        self.assertTrue(report["summary"]["outstanding"])
+
+    def test_approved_course_still_requires_evidence(self):
+        report = evidence.consolidate(self.rows, self.owners, [])
+        self.assertEqual(report["summary"]["items"], {"missing": 153, "reference": 3})
+        self.assertEqual(report["summary"]["reviewed"], 156)
+        self.assertEqual(report["summary"]["with_pass"], 0)
+        self.assertEqual(evidence.markdown(report).count(" | yes | "), 156)
 
     def test_all_suites_and_profile_requirements(self):
         runs = [dict(project=suite, profile="single" if suite == "single" else "lightweight",
@@ -69,17 +78,13 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(result["summary"]["items"], {"collected": 153, "reference": 3})
         self.assertFalse(result["summary"]["outstanding"])
 
-    def test_known_old_mapping_does_not_credit_retired_links(self):
+    def test_unregistered_old_mapping_receives_no_credit(self):
         old = self.case("ports")
         del old["item_sha256"]
-        old["items"].extend(checks.OLD_PORTS)
         self.data["results"] = [old]
-        report = evidence.consolidate(self.rows, self.owners, self.read())
-        self.assertEqual(report["summary"]["legacy_cases"], 1)
-        for item in report["items"]:
-            if item["id"] in checks.OLD_PORTS:
-                self.assertEqual(item["evidence"], "missing")
-        old["items"].append("clickhouse.introduction.q1")
+        with self.assertRaisesRegex(ValueError, "fingerprints"):
+            self.read()
+        old["items"].extend(checks.OLD_PORTS)
         with self.assertRaisesRegex(ValueError, "mapping"):
             self.read()
 

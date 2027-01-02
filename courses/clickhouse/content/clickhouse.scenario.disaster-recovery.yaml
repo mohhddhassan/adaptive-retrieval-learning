@@ -1,10 +1,9 @@
-# DRAFT scenario: grounded in the docs pages named in each source_url, not yet reviewed.
 concept: clickhouse.scenario.disaster-recovery
 questions:
   - id: q1
     type: mcq
     difficulty: 3
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/concepts/features/backup-restore/local-disk
     prompt: >-
       A retained incremental references a deleted full backup. A newer, unrelated full backup
@@ -21,15 +20,17 @@ questions:
   - id: q2
     type: application
     difficulty: 4
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/concepts/features/backup-restore/local-disk
     prompt: >-
-      A team accepts 30 minutes of data loss and wants service back within two hours. How would
-      you test a storage-efficient backup plan against both goals?
+      A team has a recovery point objective (RPO) of 30 minutes and a recovery time objective
+      (RTO) of two hours. How would you design a storage-efficient backup plan and demonstrate
+      both objectives in a recovery drill?
     key_points:
       - >-
-        Schedule full backups and incrementals so the latest recoverable point stays within 30
-        minutes, allowing for runtime and failures.
+        Schedule full and incremental backups with margin for delays. At simulated failure,
+        measure the gap back to the latest data checkpoint you can successfully restore. Verify
+        that the gap is at most 30 minutes.
       - >-
         Monitor completion and preserve each dependency in independent storage. Alert if the
         newest usable point becomes too old.
@@ -37,12 +38,13 @@ questions:
         Restore into isolation, including all required shards and dependencies. Compare schema and
         business totals at a recorded checkpoint.
       - >-
-        Time recovery through application validation against the two-hour target. Adjust the
-        chain, capacity or procedure after each drill.
+        Time recovery from the simulated disruption through dependency restoration, data
+        validation and successful application checks. Confirm usable service returns within two
+        hours. Record bottlenecks and repeat the drill after improvements.
   - id: q3
     type: application
     difficulty: 5
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/concepts/features/backup-restore/local-disk
     prompt: >-
       A proposal reuses the MergeTree S3 disk for native backups. How would you separate live data

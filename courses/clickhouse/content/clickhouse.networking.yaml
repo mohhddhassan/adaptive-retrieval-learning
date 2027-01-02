@@ -1,11 +1,10 @@
-# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
 concept: clickhouse.networking
 learn:
   source_urls:
     - https://clickhouse.com/docs/concepts/features/security/network-ports
     - https://clickhouse.com/docs/reference/system-tables/replication_queue
     - https://clickhouse.com/docs/reference/system-tables/replicas
-  reviewed: false
+  reviewed: true
   summary: |
     A browser can load a dashboard while a replica cannot fetch parts. Start by identifying
     which process opens the connection, which host accepts it and which protocol they use. These
@@ -38,7 +37,7 @@ questions:
   - id: q1
     type: mcq
     difficulty: 1
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/concepts/features/security/network-ports
     prompt: >-
       With conventional non-TLS ports, which listener serves replicated part fetches over
@@ -55,7 +54,7 @@ questions:
   - id: q2
     type: mcq
     difficulty: 2
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/concepts/features/security/network-ports
     prompt: Using the recommended Keeper ports, which pair is in client-then-Raft order?
     options:
@@ -70,7 +69,7 @@ questions:
   - id: q3
     type: mcq
     difficulty: 2
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/concepts/features/security/network-ports
     prompt: >-
       In a standard package installation, where would you override the server's native tcp_port
@@ -87,7 +86,7 @@ questions:
   - id: q4
     type: free_text
     difficulty: 3
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/concepts/features/security/network-ports
     prompt: >-
       For a non-TLS cluster using conventional ports, map each connection to its destination port.
@@ -100,7 +99,7 @@ questions:
   - id: q5
     type: application
     difficulty: 4
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/system-tables/replication_queue
     prompt: >-
       A new replica reaches Keeper, but GET_PART keeps timing out after a firewall change. Which

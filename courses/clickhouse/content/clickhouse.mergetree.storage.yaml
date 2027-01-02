@@ -1,4 +1,3 @@
-# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
 concept: clickhouse.mergetree.storage
 learn:
   source_urls:
@@ -9,7 +8,7 @@ learn:
     - https://clickhouse.com/docs/concepts/best-practices/selecting-an-insert-strategy
     - https://clickhouse.com/docs/concepts/features/operations/insert/asyncinserts
     - https://clickhouse.com/docs/reference/system-tables/parts
-  reviewed: false
+  reviewed: true
   summary: |
     A parcel service sends a batch of scans to a MergeTree table. With PARTITION BY
     toYYYYMM(scan_time), a batch spanning two months must be split by month. A synchronous insert
@@ -36,7 +35,7 @@ questions:
   - id: q1
     type: mcq
     difficulty: 1
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/concepts/core-concepts/parts
     prompt: When a synchronous insert stores new rows in MergeTree, what does it create?
     options:
@@ -51,7 +50,7 @@ questions:
   - id: q2
     type: mcq
     difficulty: 2
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/mergetree
     prompt: >-
       A MergeTree table uses ORDER BY (depot, scan_time). Which scan comes first in a part
@@ -68,7 +67,7 @@ questions:
   - id: q3
     type: mcq
     difficulty: 2
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/mergetree
     prompt: >-
       With the default MergeTree index_granularity and adaptive granularity enabled, which
@@ -85,7 +84,7 @@ questions:
   - id: q4
     type: free_text
     difficulty: 3
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/concepts/core-concepts/partitions
     prompt: >-
       One insert block contains January and February scans from the same year. The table uses
@@ -100,7 +99,7 @@ questions:
   - id: q5
     type: application
     difficulty: 4
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/concepts/best-practices/selecting-an-insert-strategy
     prompt: >-
       A scanner sends one synchronous insert per row to the same partition. The active part count

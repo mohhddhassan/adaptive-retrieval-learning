@@ -1,10 +1,9 @@
-# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
 concept: clickhouse.keeper
 learn:
   source_urls:
     - https://clickhouse.com/docs/guides/oss/deployment-and-scaling/keeper
     - https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replication
-  reviewed: false
+  reviewed: true
   summary: |
     A replica has missed an insert. How does it find out what to fetch? ClickHouse Keeper holds
     a shared replication log and coordination metadata. The replica uses that information to
@@ -36,7 +35,7 @@ questions:
   - id: q1
     type: mcq
     difficulty: 1
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/guides/oss/deployment-and-scaling/keeper
     prompt: A replica needs to know which parts to fetch. What does Keeper store for this task?
     options:
@@ -51,7 +50,7 @@ questions:
   - id: q2
     type: mcq
     difficulty: 2
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/guides/oss/deployment-and-scaling/keeper
     prompt: A ZooKeeper client can connect to Keeper. Can both products vote in one ensemble?
     options:
@@ -66,7 +65,7 @@ questions:
   - id: q3
     type: mcq
     difficulty: 3
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/guides/oss/deployment-and-scaling/keeper
     prompt: An isolated Keeper node returns imok to ruok. What has the probe established?
     options:
@@ -81,7 +80,7 @@ questions:
   - id: q4
     type: free_text
     difficulty: 3
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/guides/oss/deployment-and-scaling/keeper
     prompt: >-
       For three Keeper voters, which settings identify each member, connect the peers, persist
@@ -96,7 +95,7 @@ questions:
   - id: q5
     type: application
     difficulty: 4
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/guides/oss/deployment-and-scaling/keeper
     prompt: >-
       One of three Keeper voters fails. Automation proposes reusing its ID on a new hostname and

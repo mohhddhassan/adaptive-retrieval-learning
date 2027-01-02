@@ -70,6 +70,52 @@ WHERE query_id='{token}' ORDER BY event_time_microseconds""", timeout=15)
         "SELECT count(), countIf(id=1000 AND label='monday') FROM orders"), "1001\t1")
 
 
+PROBE = ARCHIVE_PATH + "permission_probe"
+BLOCKED = "BACKUP TABLE lab_ops.orders TO Disk('archive','permission_probe/blocked')"
+RETRY = "BACKUP TABLE lab_ops.orders TO Disk('archive','permission_probe/recovered')"
+
+
+def permission_error(message):
+    # Ignore the echoed query. A timeout, an unapproved disk or an unrelated
+    # permission error must never satisfy the filesystem probe.
+    detail = message.partition("(query:")[0]
+    if ("Received exception from server" in detail and "permission_probe" in detail
+            and ("Code:" in detail or "DB::Exception" in detail)):
+        for token in ("Permission denied", "permission denied", "EACCES"):
+            if token in detail:
+                return token
+    return None
+
+
+def permission_probe(lab):
+    # The fixture already verified the separate archive mount. Create a new
+    # child as the server account, never chmod a volume root or a host path.
+    def service(script):
+        return lab.compose("exec", "-T", "--user", "clickhouse", "ch1", "bash", "-ec",
+                           'test "$(id -u)" != 0 && test ! -L "$1" || exit 1\n' + script,
+                           "archive-test", PROBE)
+
+    service('mkdir -m 700 -- "$1"')
+    try:
+        service('chmod 500 -- "$1"\ntest ! -w "$1"')
+        lab.expect("restricted archive mode", service('stat -c %a -- "$1"'), "500")
+        try:
+            lab.sql(BLOCKED, timeout=120)
+        except CommandError:
+            event = lab.events[-1]
+            token = permission_error(event.get("error", ""))
+            if not token or event.get("sql") != BLOCKED:
+                raise
+            event["expected_error"] = token
+        else:
+            raise AssertionError("Backup unexpectedly wrote to restricted directory")
+    finally:
+        service('chmod 700 -- "$1"\ntest -w "$1"')
+        lab.expect("restored archive mode", service('stat -c %a -- "$1"'), "700")
+    result = lab.sql(RETRY, timeout=120)
+    lab.expect("backup after permission recovery", "BACKUP_CREATED" in result, True)
+
+
 def backup(lab):
     fixture(lab)
     lab.sql("BACKUP TABLE orders TO Disk('default','blocked.zip')",
@@ -88,6 +134,7 @@ def backup(lab):
 WHERE status='BACKUP_CREATED' ORDER BY name""")
     lab.expect("two completed copies", lab.sql(
         "SELECT count() FROM system.backups WHERE status='BACKUP_CREATED'"), "2")
+    permission_probe(lab)
 
 
 def restore(lab):

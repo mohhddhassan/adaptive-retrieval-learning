@@ -1,10 +1,9 @@
-# DRAFT scenario: grounded in the docs pages named in each source_url, not yet reviewed.
 concept: clickhouse.scenario.memory-limit
 questions:
   - id: q1
     type: mcq
     difficulty: 3
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/settings/session-settings/max-memory-usage
     prompt: >-
       A report fails with a per-query memory exception while the host still has free RAM. What
@@ -21,7 +20,7 @@ questions:
   - id: q2
     type: application
     difficulty: 4
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/settings/session-settings/max-memory-usage
     prompt: >-
       An analyst's GROUP BY has failed and concurrent dashboards are slowing down. How would you
@@ -42,7 +41,7 @@ questions:
   - id: q3
     type: application
     difficulty: 4
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/settings/server-settings/settings/max-server-memory-usage
     prompt: >-
       A shared host exposes 64 GiB to ClickHouse at startup. The RAM ratio is 0.75 and

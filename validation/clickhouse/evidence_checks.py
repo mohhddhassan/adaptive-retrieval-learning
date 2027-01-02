@@ -7,7 +7,10 @@ import re
 import ops_environment as env
 from distributed import guarded_rename
 from perf_lab import BUDGETS
-from runner import mapping
+from runner import mapping, Inconclusive
+from workload import require_memory_scope
+from ops_recovery import BLOCKED, RETRY, permission_error
+import reconciliation
 from topology import IMAGE, KEEPERS, SERVERS, VERSION
 
 # A completed SQL probe and a case-specific assertion distinguish experiment
@@ -82,6 +85,16 @@ def cluster_evidence(name, profile, events, limits):
         require(phases == ["paused", "resumed after queue drain and exact reconciliation"]
                 and any(e.get("parts_disconnected") == "ch1" for e in events)
                 and any(e.get("parts_reconnected") == "ch1" for e in events), "missing transfer recovery")
+        pause, resume = [i for i, e in enumerate(events) if "rollout" in e]
+        require(any(e.get("parts_disconnected") == "ch1" for e in events[:pause])
+                and any(e.get("parts_reconnected") == "ch1" for e in events[pause+1:resume]),
+                "incorrect transfer recovery order")
+        for node in nodes:
+            label = node + " exact contents"
+            require(any(e.get("check") == label and e["observed"] == "1\n2"
+                        for e in events[pause+1:resume])
+                    and any(e.get("check") == label and e["observed"] == "1\n2\n3"
+                            for e in events[resume+1:]), "missing reconciled replica contents")
         return "Controlled transfer fault. Review merge checksum claims separately."
     drains = [e for e in events if "drained" in e]
     require(len(drains) == size and {e["drained"] for e in drains} == nodes, "missing drain")
@@ -154,7 +167,91 @@ def check_sql(name, sql):
     return rejections
 
 
-def inspect_case(report, suite, row, rows):
+# Check the observations needed by the additional links, even when the
+# original experiment anchor is present.
+REQUIRED_CHECKS = {
+    "ordering": ["single part"], "pruning": ["granularity"], "batching": ["initial parts"],
+    "policy": ["input parts", "merged output", "snapshot sum"], "delete": ["visible"],
+    "space": ["moved rows", "no partial insert"], "tiering": ["old insertion disk"],
+    "transfer": ["source native query", "ch2 rows"], "ddl": ["local scope", "no historical copy"],
+    "replicas": ["replica identity"], "routing": ["both shards used"],
+    "logs": ["one initiating request", "correlated request"],
+    "limits": ["bounded concurrent result"], "processes": ["current within observed peak"],
+    "roles": ["inherited read"], "quotas": ["effective limit"],
+    "restore": ["recovered rows and checksum", "source preserved"],
+    "quorum": ["ch1 rows"], "writes": ["ch2 rows"],
+    "mismatch": ["mixed binaries", "pause on divergence", "source progressed"],
+    "backup": ["archive disk", "separate volume", "unapproved disk rejection",
+               "backup completion sunday", "backup completion monday"],
+}
+
+
+def verify_permission(events):
+    phases = []
+    for e in events:
+        if e.get("check") in ("restricted archive mode", "restored archive mode",
+                              "backup after permission recovery"):
+            phases.append((e["check"], e["observed"]))
+        elif e.get("sql") == BLOCKED:
+            token = permission_error(e.get("error", ""))
+            require(token and token == e.get("expected_error"), "wrong archive rejection")
+            phases.append("denied")
+        elif e.get("sql") == RETRY:
+            require("error" not in e and "BACKUP_CREATED" in e.get("observed", ""),
+                    "missing successful archive retry")
+            phases.append("retry")
+    require(phases == [("restricted archive mode", "500"), "denied",
+                       ("restored archive mode", "700"), "retry",
+                       ("backup after permission recovery", True)], "incomplete archive permission probe")
+
+
+def observations(name, events, checks, sql, historical):
+    def values(label):
+        return [e["observed"] for e in checks if e["check"] == label]
+
+    for label in REQUIRED_CHECKS.get(name, []):
+        require(values(label), f"missing observation {label}")
+    if name == "backup" and not historical:
+        verify_permission(events)
+    if name == "batching":
+        require(values("initial parts") == [100, 10, 1] and values("unique rows") == ["100"]*3,
+                "missing batch comparison")
+    if name == "policy":
+        require(any(e.get("finding") == "inactive parts retained by reader" for e in events),
+                "missing reader retention")
+    if name == "delete":
+        require(all(any(e["sql"].startswith(prefix) and "error" not in e for e in sql)
+                    for prefix in ("DELETE FROM light", "ALTER TABLE heavy DELETE")),
+                "missing delete comparison")
+    if name == "quotas":
+        require({"QUOTA_EXCEEDED", "SETTING_CONSTRAINT_VIOLATION"} <=
+                {e.get("expected_error") for e in sql}, "missing quota or settings rejection")
+    if name in ("transfer", "mismatch"):
+        require(any("system.replication_queue" in e["sql"] and "type='GET_PART'" in e["sql"]
+                    and "last_exception" in e["sql"] and "error" not in e
+                    and re.match(r"^[^\t]+\t[1-9]\d*\t\S", e.get("observed", "")) for e in sql),
+                "missing failed part fetch")
+    if name == "mismatch":
+        require(values("pause on divergence") == ["1"] and values("source progressed") == ["1\n2"],
+                "missing divergent reads")
+    if name in ("limits", "spill"):
+        ids = [e.get("query_id") for e in sql if e.get("expected_error") == "MEMORY_LIMIT_EXCEEDED"]
+        require(len(ids) == 1 and ids[0], "missing memory rejection ID")
+        reasons = [e["observed"] for e in sql if "FROM system.query_log" in e["sql"]
+                   and f"query_id='{ids[0]}'" in e["sql"] and "exception_code=241" in e["sql"]
+                   and "error" not in e]
+        require(len(reasons) == 1, "missing or duplicate memory exception")
+        try:
+            require_memory_scope(reasons[0], "user" if name == "limits" else "query")
+        except Inconclusive as exc:
+            raise ValueError(str(exc)) from exc
+    if name == "spill":
+        require(any(e.get("finding") == "external aggregation" and any(
+            e.get(k, 0) > 0 for k in ("spill_parts", "compressed_bytes", "external_processing_bytes"))
+                    for e in events), "missing external processing counters")
+
+
+def inspect_case(report, suite, row, rows, archived_plan=False):
     name = row["id"]
     links = mapping(rows, name)
     recorded = row["items"]
@@ -162,11 +259,19 @@ def inspect_case(report, suite, row, rows):
     expected = set(links["items"])
     # The earliest single-node reports also named three questions now covered
     # by quorum and transfer. These extra links must never count as coverage.
-    historical = legacy and name == "ports" and set(recorded) == expected | OLD_PORTS
+    historical = archived_plan and legacy and name == "ports" and set(recorded) == expected | OLD_PORTS
     require(isinstance(recorded, list) and len(recorded) == len(set(recorded))
             and (set(recorded) == expected or historical), "item mapping differs")
+    if not archived_plan:
+        require(not legacy, "missing item fingerprints")
+        for field in ("plan_version", "experiment_revision", "mapping_sha256"):
+            require(type(row.get(field)) is type(links[field]) and row[field] == links[field],
+                    f"missing or incorrect {field}")
     require(legacy or row["item_sha256"] == links["item_sha256"], "stale item fingerprints")
-    result = dict(id=name, status=row["status"], legacy=legacy)
+    result = dict(id=name, status=row["status"], legacy=legacy,
+                  provenance=reconciliation.provenance(name, report.get("profile"), archived_plan),
+                  plan_version=1 if archived_plan else links["plan_version"],
+                  experiment_revision=1 if archived_plan else links["experiment_revision"])
     if historical:
         result["note"] = "Retired networking links ignored."
     if row["status"] != "passed":
@@ -182,6 +287,7 @@ def inspect_case(report, suite, row, rows):
     require(any(e["check"] == ANCHORS[name] for e in checks), "missing experiment assertion")
     sql = [e for e in events if isinstance(e.get("sql"), str) and e["sql"].strip()]
     rejections = check_sql(name, sql)
+    observations(name, events, checks, sql, archived_plan)
     if name == "merges":
         require(any(e.get("phase") == "before_optimize" and e.get("natural_merge_observed") is True
                     for e in events), "missing natural merge")
@@ -193,7 +299,7 @@ def inspect_case(report, suite, row, rows):
     return result
 
 
-def read_run(path, owners, rows):
+def read_run(path, owners, rows, transition):
     raw = path.read_bytes()
     data = json.loads(raw, object_pairs_hook=unique_object, parse_constant=invalid_number)
     match = re.fullmatch(r"arl-(lab|dist|perf|ops)-[0-9a-f]{12}", data["project"])
@@ -210,6 +316,10 @@ def read_run(path, owners, rows):
         require(data["planned"] == names and data["not_run"] == [], "incomplete run")
     run = dict(project=data["project"], sha256=hashlib.sha256(raw).hexdigest(),
                suite=suite, profile=profile, version=VERSION, cases=[])
+    previous, rules = transition
+    archived_plan = reconciliation.historical_input(run["project"], run["sha256"], rules)
+    if archived_plan:
+        rows = previous
     if suite != "operations":
         require(data["setup"] == "passed", "setup failed")
         setup = assertions(data.get("setup_events", []))
@@ -228,7 +338,7 @@ def read_run(path, owners, rows):
             require(data["limits"] == asdict(BUDGETS[profile]), "wrong performance limits")
     for row in data["results"]:
         try:
-            run["cases"].append(inspect_case(data, suite, row, rows))
+            run["cases"].append(inspect_case(data, suite, row, rows, archived_plan))
         except (ValueError, TypeError, KeyError, AttributeError) as exc:
             raise ValueError(f"{row['id']} has invalid evidence ({exc})") from exc
     return run

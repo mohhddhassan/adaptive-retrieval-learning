@@ -10,11 +10,11 @@ python3 -m venv .venv
 .venv/bin/python evidence.py --check-plan
 ```
 
-The offline audit checks curriculum IDs, lesson and question coverage, experiment references and content fingerprints. Read reports/coverage.md or reports/coverage.json. These local outputs are ignored by Git. A missing mapping, invalid reference or changed fingerprint fails the command. A successful audit leaves the actual content checks pending.
+The offline audit checks curriculum IDs, lesson and question coverage, experiment references and content fingerprints. Read reports/coverage.md or reports/coverage.json. These local outputs are ignored by Git. A missing mapping, invalid reference or changed fingerprint fails the command. The coverage table reads the review status from the course. Only a separate evidence check evaluates lab results.
 
 ## Consolidate evidence offline
 
-The current plan links 132 questions and 21 lessons to 52 experiments. Three questions require documentation alone. There are 198 links because 25 items depend on more than one experiment. All 156 items require human review. CI runs the Python tests, coverage audit and `evidence.py --check-plan` after installing dependencies. These checks read the local inventory without Docker, private reports or external documentation requests.
+The current plan links 132 questions and 21 lessons to 52 experiments. Three questions require documentation alone. There are 230 required links across the plan and 50 items depend on more than one experiment. Another 11 links provide supplementary context. They cannot satisfy a required check or block an individual item. All 156 bundled items are marked reviewed. Check any future revisions against the cited sources and the scope of the experiment before approving them. CI runs the Python tests, coverage audit and `evidence.py --check-plan` after installing dependencies. These checks read the local inventory without Docker, private reports or external documentation requests.
 
 Pass the exact JSON files you intend to review. One successful run is enough to start a partial matrix. The example below uses the most recent single-node file. Save a copy before repeating a single-node experiment, which replaces that file.
 
@@ -28,7 +28,8 @@ For a complete review, copy selected results from both machines under the ignore
 .venv/bin/python evidence.py --require-complete \
   reports/selected/single.json reports/selected/distributed.json \
   reports/selected/performance.json reports/selected/operations.json \
-  reports/selected/rolling-standard.json reports/selected/mismatch-standard.json
+  reports/selected/rolling-standard.json reports/selected/mismatch-standard.json \
+  reports/selected/backup-v2.json reports/selected/mismatch-v2.json
 ```
 
 Each invocation builds a new matrix using only the named files. Read `reports/verification.md` for the review table and `reports/verification.json` for input digests, runs, profiles, case counters and item hashes. Keep raw reports locally for the actual SQL, settings and observed values. No raw commands or server outputs are copied into the matrix. Do not commit reports.
@@ -41,13 +42,42 @@ Each invocation builds a new matrix using only the named files. Read `reports/ve
 | blocked | A selected case failed, was inconclusive or conflicts with a pass. Inspect the attempts. |
 | reference | Review the sources directly. There is no runtime case. |
 
-The tool checks run identity, suite membership, pinned version and image records, available recovery and cleanup results, SQL observations, case-specific assertions and matching item IDs. New runs include item fingerprints. Older runs carry a warning because their course revision needs manual confirmation. The old single-node ports case can contain three retired networking links. Only the current mapping counts.
+The tool checks run identity, suite membership, pinned version and image records, available recovery and cleanup results, SQL observations, case-specific assertions and matching item IDs. Plan v2 binds each new case to an experiment revision, its required and supplementary mapping, and required item fingerprints. Only the top-level boolean review flag is excluded from each content digest. CI verifies the 12 content changes and 35 mapping or source changes against the frozen v1 inventory in `evidence/`.
+
+The matrix records the current content fingerprint, original fingerprint and required experiments, mapping digest and review digest for each item. A review flag change alone leaves technical evidence valid. The transition column separates unchanged items, clarifications, additional links, documentation and material changes. The item state still depends on current required observations.
+
+The six historical inputs are recognized by project and exact file digest. Keep their bytes intact. Unregistered records without v2 metadata are rejected. Registered files must pass the original mapping checks and the applicable observation checks. Older records missing individual hashes still require manual provenance review. The old single-node ports case can contain three retired networking links. Only the current mapping counts.
+
+The archive preserves 54 original passing cases. Of these, 52 can contribute to the current plan. The old backup lacks an approved-disk permission probe. The old standard mismatch contains the prior scenario fingerprint. Both remain visible as archived attempts. The lightweight mismatch supplies the comparison profile. The standard rolling observation still demonstrates quorum during drain for the new deployment link.
+
+Run the following separately on a local Docker host and check for successful recovery and cleanup each time. Keep each printed project directory. Copy its results.json to a fresh filename as shown in the eight-input example above. Fresh v2 runs can also supply all required cases without any archived files.
+
+```sh
+.venv/bin/python validate.py --experiment backup --profile standard
+.venv/bin/python validate.py --experiment mismatch --profile standard
+```
 
 The two upgrade cases `rolling` and `mismatch` need lightweight and standard evidence. Each experiment counts once. The controlled transfer fault does not establish a checksum mismatch. Use the recorded object-store provider when interpreting S3 results.
 
 Identical files count once. The tool rejects inconsistent copies of a project, invalid evidence or incomplete teardown before replacing the outputs. A failed, errored or inconclusive case in a completed run produces a nonzero exit and a diagnostic matrix. Conflicting attempts remain visible regardless of file order. After investigating, rerun with the exact files selected for review. Missing cases are allowed in a partial matrix. `--require-complete` also fails for any outstanding experiments or profiles.
 
 A passing record is evidence for review. The importer does not rerun SQL, authenticate the origin of a file, verify factual claims or change course approval. Review the original statements, conditions, exceptions and source text before approval.
+
+### What the experiments demonstrate
+
+The following items use documented behaviour beyond the conditions exercised in the lab. Item IDs omit the common `clickhouse.` prefix.
+
+| Item | Observed in the lab | Supported by the reference |
+| --- | --- | --- |
+| `replication.q3` | `session` interrupts an established Keeper connection on a running server. | [Replication](https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replication) describes startup with existing replicated tables when Keeper is unavailable. |
+| `distributed-writes.q4` | `forwarding` compares queued and foreground delivery with `internal_replication=true`. | The [Distributed engine](https://clickhouse.com/docs/reference/engines/table-engines/special/distributed) documents how delivery changes with `internal_replication=false`. |
+| `monitoring.q4` | `history` checks retained samples and a counter reset after restart. The spike in the question is hypothetical. | [Metric log](https://clickhouse.com/docs/reference/system-tables/metric_log) describes the historical samples available for investigating a spike. |
+| `memory-management.q1` | `limits` checks memory settings and a user limit on one server. | [Query memory limits](https://clickhouse.com/docs/reference/settings/session-settings/max-memory-usage) apply independently on each participating server in the three-server example. |
+| `scenario.access-control.q1` | `roles` checks SQL identities, inherited grants and revocation. | [Access management](https://clickhouse.com/docs/concepts/features/security/access-rights) describes file and SQL ownership. Moving clients between identities is a proposed migration procedure. |
+
+When reviewing `backup.q3`, distinguish disk approval from filesystem access. The `backup` experiment tests an unapproved disk separately. On the approved archive it creates a fresh child directory in the disposable volume as the service account, restricts it to mode 500, requires a server permission error on that path, restores mode 700 in a finally block and checks a fresh backup. No host directory permissions change. For `scenario.readonly-replica.q3`, inspect the effective Keeper path in the `rename` output before inferring a path change.
+
+For `scenario.memory-limit.q1`, the query-level failure comes from `spill`. The user-level `limits` result is supplementary. Both require a matching code 241 query log record. In the recorded Kafka replay, 20,000 rows contained 10,000 unique IDs. Check for gaps and duplicates independently. The storage cases use local volumes. Direct S3 backups, remote storage policy configuration and retention require source review. DDL propagation alone cannot establish that historical data was copied.
 
 ## Disposable single node
 
@@ -63,9 +93,13 @@ If interrupted, inspect docker compose ls -a and confirm the exact arl-lab- proj
 
 ## Review workflow
 
+The bundled course records a project review of the answer keys, written grading criteria, lessons and supporting sources. The documentation-only questions cover column-oriented analytics, the meaning of OLAP and Keeper peer compatibility. A lab observation applies within its recorded version, topology and workload. The review flag does not certify performance or production suitability.
+
+For the archived runs, the 156 original content fingerprints matched across the available source snapshots. Early records lack individual item hashes, so the exact checkout that produced each older result cannot be established from the JSON alone. Preserve that qualification when reporting the results.
+
 Each coverage.yaml item uses its permanent question ID or a concept ID with the suffix .lesson. All require a source check and human review. Reference items have no runtime check. Automated checks assert repeatable outcomes. Experimental checks collect observations under recorded conditions. The single profile supports smoke and experiment runs. The distributed suite runs on a separate cluster. Performance cases use a separate single server with bounded test disks. Operations runs the access, integration, recovery and upgrade cases sequentially.
 
-For changed items, inspect the content and experiment links, invalidate previous evidence and update only the affected sha256 values using validate.inventory(validate.COURSE) from Python. Hashes cover the parsed item, including answer material and review flags. Never mark a concept reviewed from a coverage result. Run the audit again and review the diff.
+For changed items, inspect the content and experiment links, invalidate previous evidence and update only the affected sha256 values using validate.inventory(validate.COURSE) from Python. The content digest covers the parsed item, including answers, except for the top-level review flag. A separate digest tracks that flag. Reconcile changes to content or evidence links in the plan transition before reusing any older observations. Never mark a concept reviewed from a coverage result. Run the audit again and review the diff.
 
 [ClickHouse release](https://github.com/ClickHouse/ClickHouse/releases/tag/v26.8.81.5-lts) and [Compose profiles](https://docs.docker.com/compose/how-tos/profiles/)
 

@@ -1,10 +1,9 @@
-# DRAFT scenario: grounded in the docs pages named in each source_url, not yet reviewed.
 concept: clickhouse.scenario.readonly-replica
 questions:
   - id: q1
     type: mcq
     difficulty: 3
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/system-tables/replicas
     prompt: >-
       After Keeper maintenance, writes to a replicated table fail as read-only. Which fields best
@@ -21,7 +20,7 @@ questions:
   - id: q2
     type: application
     difficulty: 4
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/system-tables/replicas
     prompt: >-
       Two of three replicas are read-only after Keeper maintenance. What would you check before
@@ -42,18 +41,19 @@ questions:
   - id: q3
     type: application
     difficulty: 5
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/engines/table-engines/mergetree-family/replication
     prompt: >-
       A table used {table} in its Keeper path. After a rename, the expanded path differs from the
       original. Why might writes stop, and how would you proceed?
     key_points:
       - >-
-        Renaming the SQL table can change the expansion of {table} without moving the original
-        Keeper metadata.
+        Renaming the SQL table can change how {table} expands without moving the original Keeper
+        metadata. A replica looking at a missing path can become read-only.
       - >-
-        Compare the definition, expanded path and replica names with healthy peers. A stable path
-        without name substitutions behaves differently.
+        Check SHOW CREATE TABLE and compare zookeeper_path and replica_name in system.replicas
+        with healthy peers. Confirm the path change. If the effective path stayed the same,
+        investigate other causes of read-only mode.
       - >-
         Pause affected writes and preserve data. Test restoring the original mapping or a
         controlled migration without deleting coordination metadata.

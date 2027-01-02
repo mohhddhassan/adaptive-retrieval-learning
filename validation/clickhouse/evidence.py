@@ -10,6 +10,7 @@ import yaml
 from evidence_checks import ANCHORS, read_run, require
 from ops_environment import CLUSTER, PROFILES
 import validate
+import reconciliation
 
 ROOT = Path(__file__).resolve().parent
 
@@ -43,16 +44,18 @@ def plan():
         require(isinstance(sources, list) and sources and all(
             isinstance(url, str) and url.startswith(("https://", "http://")) for url in sources),
             f"missing sources for {row['id']}")
-        require(isinstance(item["reviewed"], bool), f"invalid review flag for {row['id']}")
-        row.update(kind=item.get("type", "lesson"), sources=sources, reviewed=item["reviewed"])
+        sources = list(dict.fromkeys(sources + row.get("supporting_sources", [])))
+        row.update(kind=item.get("type", "lesson"), sources=sources)
+    reconciliation.verify_transition(rows, entries)
     return rows, owners
 
 
 def collect(paths, owners, rows):
+    transition = reconciliation.transition()
     runs = {}
     for path in paths:
         try:
-            run = read_run(path, owners, rows)
+            run = read_run(path, owners, rows, transition)
         except (OSError, ValueError, TypeError, AttributeError, KeyError) as exc:
             raise ValueError(f"{path.name} cannot be used ({exc})") from exc
         key = run["project"]
@@ -66,11 +69,13 @@ def consolidate(rows, owners, runs):
     for run in runs:
         for case in run["cases"]:
             attempts[case["id"]].append(dict(project=run["project"], profile=run["profile"],
-                                              status=case["status"]))
+                                              status=case["status"],
+                                              provenance=case.get("provenance", "current")))
     experiments = {}
     for name, suite in sorted(owners.items()):
         history = attempts[name]
-        passed = sorted({x["profile"] for x in history if x["status"] == "passed"})
+        passed = sorted({x["profile"] for x in history
+                         if x["status"] == "passed" and x["provenance"] != "archived"})
         missing = sorted(set(PROFILES) - set(passed)) if name in CLUSTER else []
         unsuccessful = any(x["status"] != "passed" for x in history)
         if unsuccessful:
@@ -96,9 +101,15 @@ def consolidate(rows, owners, runs):
             state = "partial"
         else:
             state = "missing"
-        items.append(dict(row, evidence=state, remaining=remaining))
+        optional = {n: experiments[n]["evidence"] for n in row.get("supplementary", [])}
+        items.append(dict(row, evidence=state, remaining=remaining, supplementary_status=optional))
 
     summary = dict(
+        plan_version=reconciliation.VERSION,
+        provenance=dict(Counter(a["provenance"] for group in attempts.values() for a in group)),
+        supplementary_links=sum(len(i["supplementary_status"]) for i in items),
+        reviewed=sum(i["reviewed"] for i in items),
+        transitions=dict(Counter(i["transition"] for i in items)),
         experiments=len(experiments),
         with_pass=sum(bool(e["passed_profiles"]) for e in experiments.values()),
         outstanding=[n for n, e in experiments.items() if e["evidence"] != "collected"],
@@ -112,7 +123,9 @@ def consolidate(rows, owners, runs):
 
 def headline(report):
     s = report["summary"]
-    return (f"{s['with_pass']}/{s['experiments']} experiments have passing records. "
+    complete = s["experiments"] - len(s["outstanding"])
+    return (f"{complete}/{s['experiments']} experiments complete. "
+            f"{s['with_pass']}/{s['experiments']} experiments have passing records. "
             f"{len(s['outstanding'])} missing, incomplete or disputed. "
             f"{s['items'].get('collected', 0)}/{len(report['items'])} items have all required lab records. "
             f"{s['items'].get('reference', 0)} reference only.")
@@ -121,8 +134,10 @@ def headline(report):
 def markdown(report):
     s = report["summary"]
     lines = ["# Curriculum evidence", "", headline(report), "",
-             f"{s['sources']} source URLs and {s['links']} item-to-experiment links.",
-             "All claims still require source and human review. Counts reflect only the selected files.", ""]
+             f"Plan v{s['plan_version']} includes {s['sources']} source URLs, {s['links']} required "
+             f"and {s['supplementary_links']} supplementary links. {s['reviewed']} items marked reviewed.",
+             "Archived observations remain visible and receive no credit. Supplementary links are context only.",
+             "Review flags come from the course. Lab coverage reflects only the selected files.", ""]
     if s["legacy_cases"]:
         lines += [f"{s['legacy_cases']} older case records lack item hashes. Check the course revision manually.", ""]
     lines += ["## Selected runs", "", "| Project | Profile | Server target | Passed | SHA-256 of input |",
@@ -134,7 +149,7 @@ def markdown(report):
     lines += ["", "## Experiments", "", "| Experiment | Evidence | Missing profiles | Attempts |",
               "| --- | --- | --- | --- |"]
     for name, e in report["experiments"].items():
-        attempts = ", ".join(a["project"] + " " + a["status"] for a in e["attempts"])
+        attempts = ", ".join(a["project"] + " " + a["status"] + " (" + a["provenance"] + ")" for a in e["attempts"])
         lines.append(f"| {name} | {e['evidence']} | {', '.join(e['missing_profiles'])} | {attempts} |")
     lines += ["", "## Scope and observations", ""]
     for run in report["runs"]:
@@ -144,13 +159,18 @@ def markdown(report):
             if case.get("other_errors"):
                 lines.append(f"- {run['project']} / {case['id']}. Inspect {case['other_errors']} "
                              "SQL error events outside declared rejections, including readiness retries.")
+    for item in report["items"]:
+        if item["scope_note"]:
+            lines.append(f"- {item['id']}. {item['scope_note']}")
     lines += ["", "## Review matrix", "",
-              "| Item | Type | Evidence | Required experiments | Outstanding | Sources |",
-              "| --- | --- | --- | --- | --- | --- |"]
+              "| Item | Type | Reviewed | Transition | Evidence | Required experiments | Supplementary | Outstanding | Sources |",
+              "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
     for item in report["items"]:
         links = " ".join(f"[{i}](<{url}>)" for i, url in enumerate(item["sources"], 1))
-        lines.append(f"| {item['id']} | {item['kind']} | {item['evidence']} | "
-                     f"{', '.join(item['experiments'])} | {', '.join(item['remaining'])} | {links} |")
+        optional = ", ".join(f"{n} ({state})" for n, state in item["supplementary_status"].items())
+        reviewed = "yes" if item["reviewed"] else "no"
+        lines.append(f"| {item['id']} | {item['kind']} | {reviewed} | {item['transition']} | {item['evidence']} | "
+                     f"{', '.join(item['experiments'])} | {optional} | {', '.join(item['remaining'])} | {links} |")
     return "\n".join(lines) + "\n"
 
 
@@ -177,7 +197,9 @@ def main(argv=None):
         rows, owners = plan()
         if args.check_plan:
             print(f"Offline plan checked for {len(rows)} items, {len(owners)} experiments and "
-                  f"{sum(len(r['experiments']) for r in rows)} links. No live results evaluated.")
+                  f"{sum(len(r['experiments']) for r in rows)} required links, "
+                  f"{sum(len(r.get('supplementary', [])) for r in rows)} supplementary. "
+                  f"{sum(r['reviewed'] for r in rows)}/{len(rows)} reviewed. No live results evaluated.")
             return
         target = ROOT / "reports"
         outputs = {(target / f"verification.{ext}").resolve() for ext in ("md", "json")}
@@ -187,6 +209,11 @@ def main(argv=None):
     except (ValueError, OSError, KeyError, TypeError, yaml.YAMLError) as exc:
         raise SystemExit(f"Evidence check failed. Previous reports are not current. {exc}") from None
     print(headline(report))
+    print(f"{report['summary']['reviewed']}/{len(rows)} course items marked reviewed.")
+    counts = report["summary"]["provenance"]
+    print("Case records. " + ", ".join(f"{counts.get(k, 0)} {k}" for k in ("reused", "archived", "current")))
+    if report["summary"]["outstanding"]:
+        print("Outstanding experiments. " + ", ".join(report["summary"]["outstanding"]))
     print("Inspect reports/verification.md and reports/verification.json. No review flags changed.")
     if report["summary"]["legacy_cases"]:
         print("Older records lack item hashes. Confirm their course revision during review.")

@@ -1,10 +1,9 @@
-# DRAFT scenario: grounded in the docs pages named in each source_url, not yet reviewed.
 concept: clickhouse.scenario.upgrade
 questions:
   - id: q1
     type: mcq
     difficulty: 3
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/guides/oss/update
     prompt: >-
       A team wants to enable a new on-disk feature during a rolling upgrade. What risk matters
@@ -21,7 +20,7 @@ questions:
   - id: q2
     type: application
     difficulty: 4
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/guides/oss/update
     prompt: >-
       A production shard has three replicas and requires two acknowledgements per insert. How
@@ -42,18 +41,21 @@ questions:
   - id: q3
     type: application
     difficulty: 5
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/guides/oss/update
     prompt: >-
-      During a rolling upgrade a log reports a merge result that differs between replicas. When
-      could this be transient, and when should the rollout stop?
+      During a rolling upgrade, replicas are running different ClickHouse versions. One reports
+      a merge checksum mismatch. How would you distinguish a temporary mixed-version issue from
+      an ongoing replication failure, and when would you pause the rollout?
     key_points:
       - >-
-        Capture the exact message, part, versions and timing. The documented mixed-version merge
-        mismatch can be temporary.
+        Record the error code, affected part, versions and timing. A mixed-version merge
+        checksum mismatch can be temporary. Distinguish it from part-transfer failures, DNS
+        errors and Keeper session problems.
       - >-
-        Check replication queue exceptions, progress, replica health and application results.
-        Distinguish a recovered retry from persistent failure.
+        Inspect system.replication_queue and system.replicas. Check repeated exceptions, queue
+        age, progress, replica availability and application results. Determine whether the
+        affected work recovered successfully.
       - >-
         Proceed one replica at a time only if health checks pass. Pause on repeated failures,
         divergent results or growing backlog.

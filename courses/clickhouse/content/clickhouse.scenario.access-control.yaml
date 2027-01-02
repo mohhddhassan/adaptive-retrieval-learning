@@ -1,10 +1,9 @@
-# DRAFT scenario: grounded in the docs pages named in each source_url, not yet reviewed.
 concept: clickhouse.scenario.access-control
 questions:
   - id: q1
     type: mcq
     difficulty: 3
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/concepts/features/security/access-rights
     prompt: >-
       An analyst account is declared in users.xml. The team wants SQL management without
@@ -21,7 +20,7 @@ questions:
   - id: q2
     type: application
     difficulty: 4
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/concepts/features/security/access-rights
     prompt: >-
       A new installation uses a shared default login. How would you move to named administration
@@ -42,21 +41,23 @@ questions:
   - id: q3
     type: application
     difficulty: 5
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/statements/create/row-policy
     prompt: >-
-      A partner should see only its own rows and has an hourly query allowance. It also inherits a
-      broad reporting role. How would you verify isolation before granting access?
+      A partner has three named accounts on one ClickHouse server. Each account may run up to
+      100 SELECT queries per hour and must see only that partner's rows. All three inherit a
+      broad reporting role. How would you configure and verify isolation before enabling access?
     key_points:
       - >-
-        Inspect inherited grants and alternate data paths. Remove broader access and keep the
-        partner read-only across the server.
+        Inspect inherited roles, grants and alternate data paths for all three accounts. Remove
+        excessive privileges and restrict access to the required reads.
       - >-
         Apply a tenant row policy and inspect overlapping policies. Multiple permissive filters
         can widen visibility.
       - >-
-        Key the quota to the intended budget. A per-user key gives separate allowances to separate
-        logins.
+        Apply an hourly SELECT quota keyed by user_name to all three accounts. Each login gets
+        an independent allowance of 100 SELECT queries per hour.
       - >-
-        Test allowed and forbidden tenant IDs with fresh uncached reads. Confirm unrelated tables
-        and writes are denied and counters behave as intended.
+        Test allowed and forbidden tenant IDs in fresh sessions with the query cache disabled.
+        Verify that unrelated tables and writes are denied. Exhaust one account's quota and
+        check that the other two retain their independent budgets.

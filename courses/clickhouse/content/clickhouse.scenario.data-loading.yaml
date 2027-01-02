@@ -1,10 +1,9 @@
-# DRAFT scenario: grounded in the docs pages named in each source_url, not yet reviewed.
 concept: clickhouse.scenario.data-loading
 questions:
   - id: q1
     type: mcq
     difficulty: 3
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/functions/table-functions/s3
     prompt: >-
       Before creating a table, you need to preview ten rows from one Parquet object in S3. Which
@@ -21,7 +20,7 @@ questions:
   - id: q2
     type: application
     difficulty: 4
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/engines/table-engines/integrations/s3queue
     prompt: >-
       Hourly Parquet files arrive in S3 while a Kafka topic carries live events. How would you
@@ -40,7 +39,7 @@ questions:
   - id: q3
     type: application
     difficulty: 4
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/engines/table-engines/integrations/postgresql
     prompt: >-
       A PostgreSQL report is run once a week. A new dashboard needs frequent reads and updates

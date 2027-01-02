@@ -1,4 +1,3 @@
-# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
 concept: clickhouse.mergetree.merges
 learn:
   source_urls:
@@ -8,7 +7,7 @@ learn:
     - https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replacingmergetree
     - https://clickhouse.com/docs/reference/system-tables/merges
     - https://clickhouse.com/docs/reference/system-tables/part_log
-  reviewed: false
+  reviewed: true
   summary: |
     After a bulk load, a report may have to open many parts. Ordinary background merges reduce
     this work by combining eligible parts from the same partition. A merge reads and decompresses
@@ -37,7 +36,7 @@ questions:
   - id: q1
     type: mcq
     difficulty: 1
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/concepts/core-concepts/merges
     prompt: What is the main purpose of ordinary background merges in a plain MergeTree table?
     options:
@@ -52,7 +51,7 @@ questions:
   - id: q2
     type: mcq
     difficulty: 2
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/system-tables/parts
     prompt: A row in system.parts has level = 0. What can you conclude from that field alone?
     options:
@@ -67,7 +66,7 @@ questions:
   - id: q3
     type: mcq
     difficulty: 2
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/settings/merge-tree-settings/other#old_parts_lifetime
     prompt: A merge has made its replacement part active. What happens to the source parts?
     options:
@@ -82,7 +81,7 @@ questions:
   - id: q4
     type: mcq
     difficulty: 3
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replacingmergetree
     prompt: >-
       A ReplacingMergeTree(version) merge sees two rows with the same ORDER BY key. Version 7
@@ -99,7 +98,7 @@ questions:
   - id: q5
     type: free_text
     difficulty: 3
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/concepts/core-concepts/merges
     prompt: >-
       For a plain MergeTree table with a sorting key, describe how ClickHouse selects parts,
@@ -113,7 +112,7 @@ questions:
   - id: q6
     type: application
     difficulty: 4
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/system-tables/merges
     prompt: >-
       A bulk load has stopped. One partition has 600 active parts, then 320 ten minutes later.

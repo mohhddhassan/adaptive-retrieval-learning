@@ -1,11 +1,10 @@
-# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
 concept: clickhouse.replication
 learn:
   source_urls:
     - https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replication
     - https://clickhouse.com/docs/reference/system-tables/replicas
     - https://clickhouse.com/docs/reference/system-tables/replication_queue
-  reviewed: false
+  reviewed: true
   summary: |
     Suppose a self-managed cluster uses local disks and has two shards with two replicas each.
     Shard 1 holds one group of customers and shard 2 holds another. Each shard's two replicas
@@ -21,15 +20,18 @@ learn:
     part and registered the work. Replica B can still be behind. It normally fetches the part
     from a peer and processes work in its replication queue.
 
-    If A is temporarily unreachable, its disk may still hold the data. If that disk is
-    permanently lost before B gets a copy, the only copy may be gone. With insert_quorum=2, two
-    replicas must confirm the write within the timeout. In this two-replica shard, losing one
-    replica can now prevent the insert from succeeding.
+    A temporary outage does not necessarily mean data loss. If A permanently loses its storage
+    before B receives the part, an acknowledged write can be lost. Check both replicas' contents
+    and replication progress. With insert_quorum=2, two replicas must confirm the write within
+    the timeout. In this two-replica shard, losing one replica can prevent the insert from
+    succeeding.
 
-    When ClickHouse starts without access to Keeper, existing replicated tables go read-only and
-    the server retries. Check the affected table in system.replicas. Look at is_readonly,
-    is_session_expired and zookeeper_exception alongside server logs. Verify the configured
-    endpoints, name resolution, connectivity and Keeper quorum.
+    When ClickHouse starts without access to Keeper, existing replicated tables enter read-only
+    mode while the server retries. A running replica can also become read-only if its Keeper
+    session expires. A brief interruption may end before the session expires. Check the affected
+    table in system.replicas. Look at is_readonly, is_session_expired and zookeeper_exception
+    alongside server logs. Verify the configured endpoints, name resolution, connectivity and
+    Keeper quorum.
 
     After reconnecting, confirm that the session is active and the table is writable. Watch
     queue_size and absolute_delay over time. Inspect failed tasks in system.replication_queue
@@ -38,7 +40,7 @@ questions:
   - id: q1
     type: mcq
     difficulty: 1
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replication
     prompt: >-
       A server hosts one MergeTree table and one ReplicatedMergeTree table. Which data is
@@ -55,7 +57,7 @@ questions:
   - id: q2
     type: mcq
     difficulty: 2
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replication
     prompt: Two replicas of the same table share a replication log. Which service holds that log?
     options:
@@ -70,7 +72,7 @@ questions:
   - id: q3
     type: mcq
     difficulty: 2
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replication
     prompt: >-
       ClickHouse starts with existing replicated tables and cannot reach Keeper. What normally
@@ -87,7 +89,7 @@ questions:
   - id: q4
     type: free_text
     difficulty: 3
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replication
     prompt: >-
       A direct insert into replica A succeeds before B receives the part. How does B catch up,
@@ -108,7 +110,7 @@ questions:
   - id: q5
     type: application
     difficulty: 4
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/system-tables/replicas
     prompt: >-
       After a network incident, one replica rejects writes as read-only. What would support a

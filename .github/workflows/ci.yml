@@ -66,7 +66,7 @@ jobs:
           DB_PATH: ${{ runner.temp }}/arl-smoke.db
           PORT: '39781'
           LLM_PROVIDER: none
-          ALLOW_UNREVIEWED: 'true'
+          ALLOW_UNREVIEWED: 'false'
         run: |
           bun src/index.ts &
           pid=$!
@@ -76,7 +76,10 @@ jobs:
           curl -fs --retry 10 --retry-connrefused --retry-delay 1 --max-time 3 \
             "$base/api/health" -o "$RUNNER_TEMP/health.json"
           kill -0 "$pid"
-          jq -e '.ok == true and .llm == "none"' "$RUNNER_TEMP/health.json"
+          jq -e '.ok == true and .llm == "none" and .allowUnreviewed == false' "$RUNNER_TEMP/health.json"
+          curl -fsS --max-time 5 "$base/api/courses/clickhouse/dashboard" |
+            jq -e '.summary.playableCount == 31 and .summary.draftQuestionCount == 0 and
+              ([.sessions[].concepts[].questionCount] | add) == 135'
           curl -fsS --max-time 5 "$base/" | cmp - ../web/dist/index.html
 
       - name: Report course review progress

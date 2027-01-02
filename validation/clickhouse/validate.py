@@ -1,6 +1,5 @@
 """Audit the mapping independently of Docker. Never write to the course."""
 import argparse
-import hashlib
 import json
 from pathlib import Path
 import re
@@ -8,6 +7,7 @@ import subprocess
 import uuid
 
 import yaml
+import reconciliation
 import fundamentals
 import storage
 from runner import suite
@@ -38,8 +38,7 @@ COURSE = ROOT.parents[1] / "courses/clickhouse"
 
 
 def fingerprint(data):
-    raw = json.dumps(data, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(raw.encode()).hexdigest()
+    return reconciliation.canonical({k: v for k, v in data.items() if k != "reviewed"})
 
 
 def course_entries(course):
@@ -88,6 +87,14 @@ def audit(items, plan):
         ids = item["experiments"]
         if not isinstance(ids, list) or len(set(ids)) != len(ids) or set(ids) - experiments.keys():
             raise ValueError(f"Duplicate or unknown experiment for {key}")
+        optional = item.get("supplementary", [])
+        urls = item.get("supporting_sources", [])
+        if (not isinstance(optional, list) or len(set(optional)) != len(optional)
+                or set(optional) - experiments.keys() or set(optional).intersection(ids)):
+            raise ValueError(f"Invalid supplementary links for {key}")
+        if (not isinstance(urls, list) or len(set(urls)) != len(urls) or not all(
+                isinstance(u, str) and u.startswith("https://clickhouse.com/docs/") for u in urls)):
+            raise ValueError(f"Invalid supporting sources for {key}")
         used.update(ids)
         if item["method"] not in ("reference", "automated", "experimental") or (
                 bool(ids) != (item["method"] != "reference")):
@@ -157,6 +164,8 @@ def main():
     plan = yaml.safe_load((ROOT / "coverage.yaml").read_text())
     rows = audit(inventory(COURSE), plan)
     stale = sum(r["status"] == "stale" for r in rows)
+    if rows and not stale:
+        reconciliation.verify_transition(rows, course_entries(COURSE))
     lessons = sum(r["id"].endswith(".lesson") for r in rows)
     summary = (f"{len(rows)-lessons} questions, {lessons} lessons, "
                f"{len(plan['experiments'])} planned experiments, {stale} stale")
@@ -171,11 +180,12 @@ def main():
         report = {"summary": summary, "smoke": lab, "items": rows}
         (target / "coverage.json").write_text(json.dumps(report, indent=2) + "\n")
         lines = ["# Course validation", "", summary, "", "Smoke test " + lab["status"],
-                 "", "Every item requires documentation and human review.", "",
-                 "| ID | Method | Planned checks | Status |", "| --- | --- | --- |"]
+                 "", "Course review is independent of lab completion.", "",
+                 "| ID | Method | Required | Supplementary | Status |", "| --- | --- | --- | --- | --- |"]
         for row in rows:
-            lines.append("| {} | {} | {} | {} |".format(
-                row["id"], row["method"], ", ".join(row["experiments"]), row["status"]))
+            lines.append("| {} | {} | {} | {} | {} |".format(
+                row["id"], row["method"], ", ".join(row["experiments"]),
+                ", ".join(row.get("supplementary", [])), row["status"]))
         (target / "coverage.md").write_text("\n".join(lines) + "\n")
     if stale:
         raise SystemExit("Changed content requires a new review. See reports/coverage.md.")

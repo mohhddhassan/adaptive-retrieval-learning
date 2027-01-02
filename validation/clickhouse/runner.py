@@ -7,6 +7,8 @@ from pathlib import Path
 
 import yaml
 
+import reconciliation
+
 ROOT = Path(__file__).resolve().parent
 
 
@@ -70,7 +72,11 @@ WHERE database = currentDatabase() AND table = '{table}' AND active"""))
 def mapping(rows, name):
     """Bind a result to the audited course items before the experiment runs."""
     hashes = {r["id"]: r["sha256"] for r in rows if name in r["experiments"]}
-    return dict(items=list(hashes), item_sha256=hashes)
+    optional = sorted(r["id"] for r in rows if name in r.get("supplementary", []))
+    binding = dict(experiment=name, required=sorted(hashes), supplementary=optional)
+    return dict(items=list(hashes), item_sha256=hashes, plan_version=reconciliation.VERSION,
+                experiment_revision=2 if name == "backup" else 1,
+                mapping_sha256=reconciliation.canonical(binding))
 
 
 def write(report, target=None):

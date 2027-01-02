@@ -19,7 +19,7 @@ for (const c of courses) {
   console.log(`[arl] course "${c.title}": ${c.concepts.length} concepts, ${withQuestions} with questions, ${drafts} unreviewed questions`);
 }
 if (config.allowUnreviewed) console.warn('[arl] ALLOW_UNREVIEWED is on: draft content will be served and flagged in the UI.');
-else console.log('[arl] Only reviewed content is served. Set "reviewed: true" in the content files after you check them.');
+else console.log('[arl] Only reviewed questions are served. Set "reviewed: true" in the content files after you check them.');
 console.log(`[arl] grader: ${llm ? llm.name : 'none (free-text answers are self-graded)'}`);
 
 const server = app.listen(config.port, () => {

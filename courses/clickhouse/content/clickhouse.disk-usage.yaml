@@ -1,4 +1,3 @@
-# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
 concept: clickhouse.disk-usage
 learn:
   source_urls:
@@ -9,7 +8,7 @@ learn:
     - https://clickhouse.com/docs/reference/system-tables/moves
     - https://clickhouse.com/docs/reference/system-tables/part_log
     - https://clickhouse.com/docs/reference/system-tables/disks
-  reviewed: false
+  reviewed: true
   summary: |
     A 1,000 GB SSD holds 850 GB. With no reservations or withheld space, 150 GB remains
     available, or 15%. The default move_factor of 0.10 triggers pressure-driven movement below
@@ -40,7 +39,7 @@ questions:
   - id: q1
     type: mcq
     difficulty: 1
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/mergetree
     prompt: >-
       A MergeTree table should use an existing policy named hot_cold. Which table setting selects
@@ -58,7 +57,7 @@ questions:
   - id: q2
     type: mcq
     difficulty: 2
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/system-tables/storage_policies
     prompt: >-
       A hot volume has one SSD, 8% available space and move_factor = 0.10. The next volume has
@@ -75,7 +74,7 @@ questions:
   - id: q3
     type: mcq
     difficulty: 2
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/concepts/core-concepts/merges
     prompt: >-
       A merge finished and old_parts_lifetime has elapsed. Can the source parts still occupy disk
@@ -92,7 +91,7 @@ questions:
   - id: q4
     type: free_text
     difficulty: 3
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/mergetree
     prompt: >-
       How do free-space moves differ from TTL moves? What happens to a part with mixed row ages,
@@ -113,7 +112,7 @@ questions:
   - id: q5
     type: application
     difficulty: 4
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/system-tables/storage_policies
     prompt: >-
       One hot SSD is 85% used with no reservations or space withheld. The policy uses move_factor

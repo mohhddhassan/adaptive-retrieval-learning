@@ -1,4 +1,3 @@
-# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
 concept: clickhouse.monitoring
 learn:
   source_urls:
@@ -14,7 +13,7 @@ learn:
     - https://clickhouse.com/docs/reference/system-tables/asynchronous_metric_log
     - https://clickhouse.com/docs/reference/system-tables/query_log
     - https://clickhouse.com/docs/reference/system-tables/replication_queue
-  reviewed: false
+  reviewed: true
   summary: |
     A graph shows a spike at 14:00 yesterday. Was the server handling more requests, or were
     requests taking longer to finish? Ten queries that each run for a minute can overlap even
@@ -46,7 +45,7 @@ questions:
   - id: q1
     type: mcq
     difficulty: 1
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/system-tables/metrics
     prompt: >-
       Which system tables give, in order, the number of queries running now, a SELECT counter
@@ -63,7 +62,7 @@ questions:
   - id: q2
     type: mcq
     difficulty: 2
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/guides/oss/deployment-and-scaling/monitoring/monitoring
     prompt: >-
       Which default HTTP path opens the built-in monitoring dashboard on a self-managed ClickHouse
@@ -80,7 +79,7 @@ questions:
   - id: q3
     type: mcq
     difficulty: 2
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/interfaces/http
     prompt: A direct GET /ping returns HTTP 200 from one node. What has the probe established?
     options:
@@ -95,7 +94,7 @@ questions:
   - id: q4
     type: free_text
     difficulty: 3
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/system-tables/metric_log
     prompt: >-
       Yesterday at 14:00 the number of running queries spiked. The server has since restarted. How
@@ -118,7 +117,7 @@ questions:
   - id: q5
     type: application
     difficulty: 4
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/system-tables/replicas
     prompt: >-
       Every node answers /ping, but a dashboard reading replicated tables is ten minutes behind.

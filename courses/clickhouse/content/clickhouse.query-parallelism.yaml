@@ -1,4 +1,3 @@
-# DRAFT: written from the official docs, not yet reviewed. Set `reviewed: true` per item once you have checked it.
 concept: clickhouse.query-parallelism
 learn:
   source_urls:
@@ -9,7 +8,7 @@ learn:
     - https://clickhouse.com/docs/reference/system-tables/settings
     - https://clickhouse.com/docs/guides/clickhouse/performance-and-monitoring/diagnose-slow-queries
     - https://clickhouse.com/docs/reference/system-tables/query_log
-  reviewed: false
+  reviewed: true
   summary: |
     A lookup needs ten matching rows. If the first block contains all ten, a single reader may
     finish before other workers need to read anything. With several workers, extra blocks may
@@ -40,7 +39,7 @@ questions:
   - id: q1
     type: mcq
     difficulty: 1
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/settings/session-settings/max-threads
     prompt: A local SELECT has max_threads = 8. What does the setting control?
     options:
@@ -55,7 +54,7 @@ questions:
   - id: q2
     type: mcq
     difficulty: 2
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/settings/session-settings/max-threads
     prompt: >-
       A simple LIMIT 10 scan can stop after its first block. Why might fewer processing threads
@@ -67,12 +66,14 @@ questions:
       - They let ClickHouse omit filtering on later blocks
     answer: 1
     explanation: >-
-      Several workers may start reading before the limit is satisfied. Less parallel work can save
-      memory here. A full scan or a global sort may behave differently.
+      Several workers may start reading blocks before enough rows have been found. Reducing
+      max_threads can avoid unnecessary reads and lower memory use. If the query already uses
+      one reading stream, a lower limit may have no effect. Measure the actual workload before
+      changing the setting.
   - id: q3
     type: mcq
     difficulty: 2
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/system-tables/merges
     prompt: >-
       New parts are arriving faster than merges finish. Where can you check the progress of
@@ -90,7 +91,7 @@ questions:
   - id: q4
     type: free_text
     difficulty: 3
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/reference/settings/session-settings/max-threads
     prompt: >-
       How would you check the current max_threads value and decide whether to lower it for a short
@@ -111,7 +112,7 @@ questions:
   - id: q5
     type: application
     difficulty: 4
-    reviewed: false
+    reviewed: true
     source_url: https://clickhouse.com/docs/guides/clickhouse/performance-and-monitoring/diagnose-slow-queries
     prompt: >-
       At peak time, ad hoc queries compete with dashboards for CPU. How would you attribute CPU
